@@ -233,6 +233,37 @@ class Cache
 
 
     /**
+     * 原子自增并返回新值;用于登录/中继限流,避免 get/set 竞态
+     * @param string $name 缓存变量名
+     * @param int $step 步长
+     * @param int $expire 有效期(秒),0 使用缓存默认值
+     * @return int
+     */
+    public function increment(string $name, int $step = 1, int $expire = 0): int
+    {
+        $dir = rtrim($this->options['path'], '/\\');
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        // 单个锁文件串行化自增,避免每个限流桶留下一个永久 .lock 文件
+        $lock = @fopen($this->options['path'] . '.increment.lock', 'c');
+        if ($lock === false) {
+            $value = (int)$this->get($name, 0) + $step;
+            $this->set($name, $value, $expire);
+            return $value;
+        }
+        try {
+            flock($lock, LOCK_EX);
+            $value = (int)$this->get($name, 0) + $step;
+            $this->set($name, $value, $expire);
+            return $value;
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /**
      * 删除缓存
      * @access public
      * @param string $name 缓存变量名

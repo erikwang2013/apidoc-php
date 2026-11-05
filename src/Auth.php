@@ -4,11 +4,17 @@ declare(strict_types = 1);
 namespace erikwang2013\apidoc;
 
 use erikwang2013\apidoc\exception\ErrorException;
-use erikwang2013\apidoc\utils\ConfigProvider;
+use erikwang2013\apidoc\utils\Cache;
 use erikwang2013\apidoc\utils\Helper;
 
 class Auth
 {
+    /**
+     * 示例配置里的默认凭据,等同公开密码/公开签名密钥
+     */
+    const DEFAULT_PASSWORD = '123456';
+    const DEFAULT_SECRET = 'apidoc#erik.xyz';
+
     protected $authConfig = [];
 
     public function __construct($config)
@@ -27,6 +33,24 @@ class Auth
         if (empty($authConfig['expire'])){
             $authConfig['expire'] = 86400;
         }
+        if (!isset($authConfig['login_rate_limit'])) {
+            $authConfig['login_rate_limit'] = 20;
+        }
+        if (!isset($authConfig['require_https'])) {
+            $authConfig['require_https'] = true;
+        }
+        if (!isset($authConfig['trust_proxy'])) {
+            $authConfig['trust_proxy'] = false;
+        }
+        if (!empty($authConfig['enable'])) {
+            // 默认值在仓库里公开,启用认证时必须改掉,否则密码与 token 都可被伪造
+            if ((string)$authConfig['password'] === self::DEFAULT_PASSWORD) {
+                throw new ErrorException("auth.password 仍为示例默认值,请修改后再启用认证");
+            }
+            if ((string)$authConfig['secret_key'] === self::DEFAULT_SECRET) {
+                throw new ErrorException("auth.secret_key 仍为示例默认值,请设置随机密钥后再启用认证");
+            }
+        }
         $this->authConfig = $authConfig;
     }
 
@@ -37,6 +61,8 @@ class Auth
      */
     public function verifyAuth(string $password, string $appKey)
     {
+        $this->assertSecureTransport();
+        $this->throttleLogin();
         $authConfig = $this->authConfig;
         if (!empty($appKey)) {
             $currentAppConfig = Helper::getCurrentAppConfig($appKey);
@@ -44,7 +70,8 @@ class Auth
             if (!empty($currentApp) && !empty($currentApp['password'])) {
                 // 应用密码(前端提交 md5(明文),这里保持 md5 协议不变,仅改用恒定时间比较)
                 if (hash_equals(md5($currentApp['password']), (string)$password)) {
-                    return $this->createToken($currentApp['password'],$authConfig['expire']);
+                    $this->clearLoginFailures();
+                    return $this->createToken($currentApp['password']);
                 }
                 throw new ErrorException("password error");
             }
@@ -52,7 +79,8 @@ class Auth
         if ($authConfig['enable']) {
             // 密码验证(前端提交 md5(明文),保持 md5 协议不变,仅改用恒定时间比较)
             if (hash_equals(md5($authConfig['password']), (string)$password)) {
-                return $this->createToken($authConfig['password'],$authConfig['expire']);
+                $this->clearLoginFailures();
+                return $this->createToken($authConfig['password']);
             }
             throw new ErrorException("password error");
         }
@@ -65,12 +93,15 @@ class Auth
      */
     public function verifyPlain(string $password, string $appKey = ''): string
     {
+        $this->assertSecureTransport();
+        $this->throttleLogin();
         $authConfig = $this->authConfig;
         if ($appKey !== '') {
             $currentAppConfig = Helper::getCurrentAppConfig($appKey);
             $currentApp = $currentAppConfig['appConfig'] ?? [];
             if (!empty($currentApp['password'])) {
                 if (hash_equals((string)$currentApp['password'], $password)) {
+                    $this->clearLoginFailures();
                     return $this->createToken($password);
                 }
                 throw new ErrorException("password error");
@@ -78,11 +109,95 @@ class Auth
         }
         if (!empty($authConfig['enable'])) {
             if (hash_equals((string)$authConfig['password'], $password)) {
+                $this->clearLoginFailures();
                 return $this->createToken($password);
             }
             throw new ErrorException("password error");
         }
         throw new ErrorException("password error");
+    }
+
+    /**
+     * 分享密码登录:password 存的是 md5(明文),前端提交的也是 md5(明文)
+     */
+    public function verifySharePassword(string $storedDigest, string $submittedDigest): string
+    {
+        $this->assertSecureTransport();
+        $this->throttleLogin();
+        if ($storedDigest === '' || !hash_equals($storedDigest, $submittedDigest)) {
+            throw new ErrorException("password error");
+        }
+        $this->clearLoginFailures();
+        return $this->createToken($storedDigest);
+    }
+
+    /**
+     * 登录尝试限流:同一 IP 每分钟固定窗口,0 表示关闭
+     * 先自增再校验,避免并发下 get/set 的竞态绕过
+     */
+    public function throttleLogin(): void
+    {
+        $limit = (int)$this->authConfig['login_rate_limit'];
+        if ($limit <= 0) {
+            return;
+        }
+        $count = (new Cache(['expire' => 120]))->increment($this->loginBucket());
+        if ($count > $limit) {
+            throw new ErrorException('too many login attempts, try again later');
+        }
+    }
+
+    public function clearLoginFailures(): void
+    {
+        if ((int)$this->authConfig['login_rate_limit'] <= 0) {
+            return;
+        }
+        (new Cache(['expire' => 120]))->delete($this->loginBucket());
+    }
+
+    protected function loginBucket(): string
+    {
+        $ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : 'cli';
+        // 只有显式信任反向代理时才使用转发头,且只取最左侧的合法 IP
+        if (!empty($this->authConfig['trust_proxy'])) {
+            $forwarded = explode(',', (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''));
+            $candidate = trim($forwarded[0]);
+            if (filter_var($candidate, FILTER_VALIDATE_IP) !== false) {
+                $ip = $candidate;
+            }
+        }
+        return 'auth/login/' . md5($ip) . '/' . (int)floor(time() / 60);
+    }
+
+    /**
+     * 密码登录只允许 HTTPS;legacy 路由提交的 md5 摘要同样可作为凭证重放。
+     * 本机回环地址例外,便于本地开发。
+     */
+    protected function assertSecureTransport(): void
+    {
+        if (PHP_SAPI === 'cli' || empty($this->authConfig['require_https'])) {
+            return;
+        }
+        if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') {
+            return;
+        }
+        if (strtolower((string)($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https') {
+            return;
+        }
+        if ((string)($_SERVER['SERVER_PORT'] ?? '') === '443') {
+            return;
+        }
+        if (!empty($this->authConfig['trust_proxy'])) {
+            $forwarded = explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+            if (strtolower(trim($forwarded[0])) === 'https') {
+                return;
+            }
+        }
+        $remote = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        if (in_array($remote, ['127.0.0.1', '::1'], true)) {
+            return;
+        }
+        throw new ErrorException('password login requires HTTPS; set auth.require_https=false only for a trusted network');
     }
 
     /**
@@ -122,106 +237,78 @@ class Auth
 
 
     /**
-     * 获取tokencode
-     * 注意:md5(md5()) 是现有无线协议(token 生成/校验)的组成部分,
-     * 属于弱哈希,仅为协议兼容所需,不要随意改动。
-     * @param string $password
-     * @return string
-     */
-    protected static function getTokenCode(string $password): string
-    {
-        return md5(md5($password));
-    }
-
-
-    /**
-     * 创建token
-     * @param string $password
-     * @return string
+     * 创建 token:nonce + 口令 HMAC 证明 + 过期时间,整体再由 secret_key 签名。
+     * token 中不含口令或口令摘要,格式对客户端不透明。
      */
     public function createToken(string $password): string
     {
-        $authConfig = $this->authConfig;
-        $data = [
-            'key'=>static::getTokenCode($password),
-            'expire'=>time()+$authConfig['expire']
-        ];
-        $code = json_encode($data);
-        return static::handleToken($code, "CE",$authConfig['secret_key']);
+        $secret = $this->tokenSecret();
+        $nonce = bin2hex(random_bytes(16));
+        $payload = json_encode([
+            'n' => $nonce,
+            'p' => hash_hmac('sha256', $nonce . '|' . $password, $secret),
+            'expire' => time() + (int)$this->authConfig['expire'],
+        ], JSON_UNESCAPED_SLASHES);
+        $encoded = static::base64UrlEncode((string)$payload);
+        return $encoded . '.' . hash_hmac('sha256', $encoded, $secret);
     }
 
     /**
-     * 验证token是否可用
-     * @param $token
-     * @return bool
+     * 验证 token 是否可用
      */
     public function checkToken(string $token, string $password): bool
     {
-        $authConfig = $this->authConfig;
-        if (empty($password)){
-            $password = $authConfig['password'];
+        if (empty($password)) {
+            $password = (string)($this->authConfig['password'] ?? '');
         }
-        $decode = static::handleToken($token, "DE",$authConfig['secret_key']);
-        $deData = json_decode($decode,true);
-
-        if (!empty($deData['key']) && $deData['key'] === static::getTokenCode($password) && !empty($deData['expire']) && $deData['expire']>time()){
-            return true;
+        $secret = (string)($this->authConfig['secret_key'] ?? '');
+        if ($secret === '' || $secret === self::DEFAULT_SECRET) {
+            return false;
         }
-
-        return false;
+        $parts = explode('.', $token);
+        if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
+            return false;
+        }
+        [$encoded, $signature] = $parts;
+        if (!hash_equals(hash_hmac('sha256', $encoded, $secret), $signature)) {
+            return false;
+        }
+        $decoded = static::base64UrlDecode($encoded);
+        $data = $decoded === null ? null : json_decode($decoded, true);
+        if (!is_array($data)) {
+            return false;
+        }
+        $nonce = (string)($data['n'] ?? '');
+        $proof = (string)($data['p'] ?? '');
+        $expire = (int)($data['expire'] ?? 0);
+        if ($nonce === '' || $proof === '' || $expire <= time()) {
+            return false;
+        }
+        return hash_equals(hash_hmac('sha256', $nonce . '|' . $password, $secret), $proof);
     }
 
-
-
-    /**
-     * 处理token
-     * @param $string
-     * @param string $operation
-     * @param string $key
-     * @param int $expiry
-     * @return false|string
-     */
-    protected static function handleToken(string $string, string $operation = 'DE', string $key = '', int $expiry = 0):string
+    protected function tokenSecret(): string
     {
-        $ckey_length   = 4;
-        $key           = md5($key);
-        $keya          = md5(substr($key, 0, 16));
-        $keyb          = md5(substr($key, 16, 16));
-        $keyc          = $ckey_length ? ($operation == 'DE' ? substr($string, 0, $ckey_length) : substr(md5(microtime()), -$ckey_length)) : '';
-        $cryptkey      = $keya . md5($keya . $keyc);
-        $key_length    = strlen($cryptkey);
-        $string        = $operation == 'DE' ? base64_decode(substr($string, $ckey_length)) : sprintf('%010d', $expiry ? $expiry + time() : 0) . substr(md5($string . $keyb), 0, 16) . $string;
-        $string_length = strlen($string);
-        $result        = '';
-        $box           = range(0, 255);
-        $rndkey        = array();
-        for ($i = 0; $i <= 255; $i++) {
-            $rndkey[$i] = ord($cryptkey[$i % $key_length]);
+        $secret = (string)($this->authConfig['secret_key'] ?? '');
+        if ($secret === '' || $secret === self::DEFAULT_SECRET) {
+            throw new ErrorException('认证密钥无效:请配置随机 auth.secret_key');
         }
-        for ($j = $i = 0; $i < 256; $i++) {
-            $j       = ($j + $box[$i] + $rndkey[$i]) % 256;
-            $tmp     = $box[$i];
-            $box[$i] = $box[$j];
-            $box[$j] = $tmp;
+        return $secret;
+    }
+
+    protected static function base64UrlEncode(string $value): string
+    {
+        return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+    }
+
+    protected static function base64UrlDecode(string $value): ?string
+    {
+        $remainder = strlen($value) % 4;
+        if ($remainder !== 0) {
+            $value .= str_repeat('=', 4 - $remainder);
         }
-        for ($a = $j = $i = 0; $i < $string_length; $i++) {
-            $a       = ($a + 1) % 256;
-            $j       = ($j + $box[$a]) % 256;
-            $tmp     = $box[$a];
-            $box[$a] = $box[$j];
-            $box[$j] = $tmp;
-            $result  .= chr(ord($string[$i]) ^ ($box[($box[$a] + $box[$j]) % 256]));
-        }
-        if ($operation == 'DE') {
-            $subNumber = (int)substr($result, 0, 10);
-            if (($subNumber == 0 || $subNumber - time() > 0) && substr($result, 10, 16) == substr(md5(substr($result, 26) . $keyb), 0, 16)) {
-                return substr($result, 26);
-            } else {
-                return '';
-            }
-        } else {
-            return $keyc . str_replace('=', '', base64_encode($result));
-        }
+        $decoded = base64_decode(strtr($value, '-_', '+/'), true);
+        return $decoded === false ? null : $decoded;
     }
 
 }

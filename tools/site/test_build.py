@@ -159,9 +159,9 @@ class BuildContractTest(unittest.TestCase):
         for rel_path in PAGES:
             html_text = read(rel_path)
             self.assert_not_contains(
-                "busuanzi.pure.mini.js",
+                "busuanzi",
                 html_text,
-                f"{rel_path}: busuanzi must be injected after load",
+                f"{rel_path}: external analytics scripts are not allowed",
             )
             self.assert_not_contains(
                 "three.module.min.js",
@@ -173,7 +173,8 @@ class BuildContractTest(unittest.TestCase):
         script = read("assets/js/main.js")
         self.assertIn("donate-dialog", script)
         self.assertIn("showModal", script)
-        self.assertIn("busuanzi.pure.mini.js", script)
+        self.assertIn("import('./hero-three.js')", script)
+        self.assertNotIn("busuanzi", script)
         self.assertIn("addEventListener('load'", script)
         self.assertIn("requestIdleCallback", script)
 

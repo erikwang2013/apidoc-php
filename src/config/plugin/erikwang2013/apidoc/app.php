@@ -37,12 +37,18 @@ return [
         'auth'               => [
             // 是否启用密码验证
             'enable'     => false,
-            // 全局访问密码
+            // 全局访问密码(启用认证前必须改掉示例默认值)
             'password'   => "123456",
-            // 密码加密盐
+            // token HMAC 签名密钥(启用认证前必须改成随机值)
             'secret_key' => "apidoc#erik.xyz",
             // 授权访问后的有效期
-            'expire' => 24*60*60
+            'expire' => 24*60*60,
+            // 同一 IP 每分钟登录尝试上限,0 表示关闭
+            'login_rate_limit' => 20,
+            // 明文密码登录必须走 HTTPS(本机回环地址除外)
+            'require_https' => true,
+            // 反向代理终止 TLS 时,信任 X-Forwarded-Proto 判断 HTTPS
+            'trust_proxy' => false
         ],
         // 全局参数
         'params'=>[

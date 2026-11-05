@@ -300,14 +300,18 @@ With a cache hit, document read endpoints and definition parsing/rendering targe
     'password' => 'your-password',
     'secret_key' => 'your-secret-key',
     'expire' => 86400,
+    'login_rate_limit' => 20, // login attempts per IP per minute, 0 disables
+    'require_https' => true,  // plaintext login requires HTTPS (loopback exempt)
+    'trust_proxy' => false,   // trust X-Forwarded-Proto when TLS ends at a proxy
 ],
 'cache' => ['enable' => true],
 ```
 
 - Global and per-app/version passwords can be used together; the app password takes precedence.
 - Passwords are checked at login time and tokens expire. Never commit `secret_key` to a public repository.
+- The sample defaults (`123456` / `apidoc#erik.xyz`) are rejected; replace them before enabling auth.
 - Caching reuses parsed documentation. Clear the cache when annotations do not appear after an edit.
-- Security releases add identifier allowlists, path checks and constant-time comparison.
+- Security releases add identifier allowlists, path checks, constant-time comparison, login throttling and HMAC tokens.
 
 ## UIC-1 unified endpoints
 

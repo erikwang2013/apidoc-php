@@ -148,14 +148,12 @@ class Controller
         }
         $appKey = !empty($params['appKey']) ? $params['appKey'] : "";
         if (!empty($params['shareKey'])) {
-            // 接口分享
+            // 接口分享:缓存 password 为 md5(明文),前端提交的也是 md5(明文)
             $shareData = (new ApiShare())->getShareDetailByKey($params['shareKey']);
-            // 缓存的 password 为 md5(明文),前端提交的也是 md5(明文),直接比对摘要
-            if (!empty($shareData['password']) && hash_equals($shareData['password'], (string)$params['password'])) {
-                $hasAuth = (new Auth($config))->createToken($params['password']);
-            } else {
-                throw new ErrorException("password error");
-            }
+            $hasAuth = (new Auth($config))->verifySharePassword(
+                (string)($shareData['password'] ?? ''),
+                (string)$params['password']
+            );
         } else {
             if (!$appKey && !(!empty($config['auth']) && $config['auth']['enable'])) {
                 throw new ErrorException("password error");
@@ -770,13 +768,12 @@ class Controller
             if (empty($shareData['password'])) {
                 throw new ErrorException("password error");
             }
-            // Share passwords are stored as md5(plaintext) for legacy compatibility.
-            if (!hash_equals((string)$shareData['password'], md5($password))) {
-                throw new ErrorException("password error");
-            }
             // 缓存里已是 md5(明文),后续 ApiShare::checkShareAuth 也用它校验,
             // 因此 token 必须用摘要生成,不能用提交的明文。
-            $token = (new Auth($this->config))->createToken((string)$shareData['password']);
+            $token = (new Auth($this->config))->verifySharePassword(
+                (string)$shareData['password'],
+                md5($password)
+            );
         } else {
             $token = (new Auth($this->config))->verifyPlain($password, $appKey);
         }

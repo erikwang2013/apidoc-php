@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 use erikwang2013\apidoc\Auth;
 use erikwang2013\apidoc\generator\ParseTemplate;
+use erikwang2013\apidoc\utils\ApiCrossDomain;
 use erikwang2013\apidoc\utils\ApiShare;
 use erikwang2013\apidoc\utils\Cache;
 use erikwang2013\apidoc\utils\ConfigProvider;
@@ -115,6 +116,62 @@ check('resolvePath: 开头斜杠的相对路径放行', DirAndFile::resolvePathW
 check('resolvePath: ../../ 穿越被拒', DirAndFile::resolvePathWithinRoot('../../etc/passwd', APIDOC_ROOT_PATH) === false);
 check('resolvePath: NUL 字节被拒', DirAndFile::resolvePathWithinRoot("a\0b", APIDOC_ROOT_PATH) === false);
 check('resolvePath: 非字符串被拒', DirAndFile::resolvePathWithinRoot(['x'], APIDOC_ROOT_PATH) === false);
+
+// ---------- 7b. CORS: 无白名单不回显凭证,白名单才下发 ----------
+$cors = ApiCrossDomain::corsHeaders(['allowCrossDomain' => true], 'https://evil.example');
+check('CORS: 未配置白名单不下发 Allow-Credentials', !isset($cors['Access-Control-Allow-Credentials']));
+$cors = ApiCrossDomain::corsHeaders(['allowCrossDomain' => true, 'cors_origins' => ['https://ok.example']], 'https://evil.example');
+check('CORS: 未命中白名单不下发任何头', $cors === []);
+$cors = ApiCrossDomain::corsHeaders(['allowCrossDomain' => true, 'cors_origins' => ['https://ok.example']], 'https://ok.example');
+check('CORS: 白名单命中才下发凭证', ($cors['Access-Control-Allow-Credentials'] ?? '') === 'true');
+
+// ---------- 7c. Auth: 默认凭据拒绝、HMAC token、登录限流 ----------
+$rejected = false;
+try {
+    new Auth(['auth' => ['enable' => true, 'password' => '123456', 'secret_key' => 'random-secret']]);
+} catch (\Throwable $e) {
+    $rejected = true;
+}
+check('auth: 默认密码被拒绝', $rejected);
+$rejected = false;
+try {
+    new Auth(['auth' => ['enable' => true, 'password' => 'pw', 'secret_key' => 'apidoc#erik.xyz']]);
+} catch (\Throwable $e) {
+    $rejected = true;
+}
+check('auth: 默认 secret_key 被拒绝', $rejected);
+
+$authSec = new Auth(['auth' => ['enable' => true, 'password' => 'pw', 'secret_key' => 'random-secret', 'expire' => 3600]]);
+$token = $authSec->createToken('pw');
+check('token: HMAC 回环校验', $authSec->checkToken($token, 'pw') === true);
+$tampered = substr($token, 0, -1) . (substr($token, -1) === 'a' ? 'b' : 'a');
+check('token: 签名篡改被拒', $authSec->checkToken($tampered, 'pw') === false);
+check('token: 口令不匹配被拒', $authSec->checkToken($token, 'other') === false);
+
+$limited = new Auth(['auth' => ['enable' => true, 'password' => 'pw', 'secret_key' => 'random-secret', 'login_rate_limit' => 2]]);
+$messages = [];
+for ($i = 0; $i < 3; $i++) {
+    try {
+        $limited->verifyPlain('bad');
+    } catch (\Throwable $e) {
+        $messages[] = $e->getMessage();
+    }
+}
+check('login: 超过限流上限被拒', strpos((string)end($messages), 'too many login attempts') !== false);
+$limited->clearLoginFailures();
+$loginOk = true;
+try {
+    $limited->verifyPlain('pw');
+} catch (\Throwable $e) {
+    $loginOk = false;
+}
+check('login: 成功后清除限流桶', $loginOk);
+
+$incCache = new Cache();
+$incKey = 'smoke/inc/' . getmypid();
+$incCache->delete($incKey);
+check('cache: increment 原子自增', $incCache->increment($incKey) === 1 && $incCache->increment($incKey) === 2);
+$incCache->delete($incKey);
 
 // ---------- 8. 模板条件求值器(无 eval) 端到端 ----------
 $pwn = sys_get_temp_dir() . '/apidoc-smoke-pwned';

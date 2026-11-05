@@ -34,26 +34,6 @@ class Input
     }
 
     /**
-     * 必填整数;缺失或非法抛 InvalidArgumentException
-     * @throws InvalidArgumentException
-     */
-    public static function requiredInt(array $input, string $key, ?int $min = null, ?int $max = null): int
-    {
-        if (!isset($input[$key])) {
-            throw new InvalidArgumentException($key . ' is required');
-        }
-        $value = $input[$key];
-        if (!is_int($value) && !(is_string($value) && preg_match('/^-?\d+$/', $value) === 1)) {
-            throw new InvalidArgumentException('invalid ' . $key);
-        }
-        $number = (int)$value;
-        if (($min !== null && $number < $min) || ($max !== null && $number > $max)) {
-            throw new InvalidArgumentException('invalid ' . $key);
-        }
-        return $number;
-    }
-
-    /**
      * 必填字符串;缺失或非标量抛 InvalidArgumentException
      * @throws InvalidArgumentException
      */

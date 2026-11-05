@@ -33,12 +33,16 @@ class ApiCrossDomain
         if (empty($config['allowCrossDomain']) || !static::isOriginAllowed($config, $origin)) {
             return [];
         }
-        return [
-            'Access-Control-Allow-Credentials' => 'true',
+        $headers = [
             'Access-Control-Allow-Origin' => $origin !== '' ? $origin : '*',
             'Access-Control-Allow-Methods' => $requestMethod !== '' ? $requestMethod : '*',
             'Access-Control-Allow-Headers' => $requestHeaders !== '' ? $requestHeaders : '*',
         ];
+        // 只有配置了 Origin 白名单才下发凭证头;回显任意 Origin + 凭证会让任意站点读取带 Cookie 的响应
+        if (!empty($config['cors_origins']) && is_array($config['cors_origins'])) {
+            $headers['Access-Control-Allow-Credentials'] = 'true';
+        }
+        return $headers;
     }
 
     public function handle (Request $request, \Closure $next){
@@ -51,14 +55,22 @@ class ApiCrossDomain
         } catch (\Throwable $e) {
             // 配置未初始化(如手动挂载该中间件)时维持原行为
         }
+        if (!empty($config) && empty($config['allowCrossDomain'])) {
+            return $response;
+        }
         if (!static::isOriginAllowed($config, (string)$origin)) {
             return $response; // Origin 未命中白名单:不下发任何 CORS 头
         }
-        $response->header('Access-Control-Allow-Origin', $origin);
-        $response->header('Access-Control-Allow-Headers', 'Origin, Content-Type, Cookie, X-CSRF-TOKEN, Accept, Authorization, X-XSRF-TOKEN');
+        $headers = static::corsHeaders(
+            ['allowCrossDomain' => true] + $config,
+            (string)$origin,
+            'GET, POST, PATCH, PUT, OPTIONS',
+            'Origin, Content-Type, Cookie, X-CSRF-TOKEN, Accept, Authorization, X-XSRF-TOKEN'
+        );
+        foreach ($headers as $name => $value) {
+            $response->header($name, $value);
+        }
         $response->header('Access-Control-Expose-Headers', 'Authorization, authenticated');
-        $response->header('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, OPTIONS');
-        $response->header('Access-Control-Allow-Credentials', 'true');
         return $response;
 
     }

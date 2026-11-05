@@ -71,23 +71,6 @@ class Amf0
         return "\x02" . pack('n', strlen($value) & 0xFFFF) . $value;
     }
 
-    public static function encodeNumber(float $value): string
-    {
-        return "\x00" . pack('E', $value);
-    }
-
-    /**
-     * @param array<array{0:string,1:array}> $fields
-     */
-    public static function encodeObject(array $fields): string
-    {
-        $map = [];
-        foreach ($fields as $field) {
-            $map[$field[0]] = $field[1];
-        }
-        return static::encode(static::object($map));
-    }
-
     public static function encodeProperties(array $fields): string
     {
         ksort($fields, SORT_STRING);

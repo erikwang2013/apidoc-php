@@ -43,7 +43,8 @@ class DebugProxy
         try {
             $detail = (new ParseApiDetail($this->config))->renderApiDetail($appKey, $apiKey);
         } catch (Throwable $e) {
-            return ['ok' => false, 'error' => $e->getMessage()];
+            // 不向客户端回显内部异常(类名/路径/配置细节)
+            return ['ok' => false, 'error' => 'debug metadata not found'];
         }
         $debug = is_array($detail) ? ($detail['debug'] ?? []) : [];
         if (empty($debug)) {
@@ -89,7 +90,8 @@ class DebugProxy
         try {
             $detail = (new ParseApiDetail($this->config))->renderApiDetail($appKey, $apiKey);
         } catch (Throwable $e) {
-            return ['ok' => false, 'error' => $e->getMessage()];
+            // 不向客户端回显内部异常(类名/路径/配置细节)
+            return ['ok' => false, 'error' => 'debug metadata not found'];
         }
         $debug = is_array($detail) ? ($detail['debug'] ?? []) : [];
         if (empty($debug)) {
@@ -381,12 +383,7 @@ class DebugProxy
             return true;
         }
         $bucket = 'debug/rate/' . md5($rateKey) . '/' . (int)floor(time() / 60);
-        $cache = new Cache(['expire' => 120]);
-        $count = (int)$cache->get($bucket, 0);
-        if ($count >= $limit) {
-            return false;
-        }
-        $cache->set($bucket, $count + 1);
-        return true;
+        // 原子自增,避免并发下 get/set 竞态绕过限流
+        return (new Cache(['expire' => 120]))->increment($bucket) <= $limit;
     }
 }

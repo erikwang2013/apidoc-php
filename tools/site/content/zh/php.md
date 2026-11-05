@@ -300,14 +300,18 @@ public function publishTemperature() {}
     'password' => 'your-password',
     'secret_key' => 'your-secret-key',
     'expire' => 86400,
+    'login_rate_limit' => 20, // 同一 IP 每分钟登录尝试上限,0 关闭
+    'require_https' => true,  // 明文登录必须 HTTPS(回环地址除外)
+    'trust_proxy' => false,   // 反向代理终止 TLS 时信任 X-Forwarded-Proto
 ],
 'cache' => ['enable' => true],
 ```
 
 - 全局密码与应用/版本独立密码可以同时使用；应用密码优先于全局密码。
 - 密码只在登录时比对，令牌有有效期；不要把 `secret_key` 提交到公开仓库。
+- 示例默认密码 `123456` 与默认 `secret_key` 会被拒绝，启用认证前必须改成随机值。
 - 缓存开启后，文档解析结果会被复用；修改注解后如果页面没更新，先清理缓存。
-- 安全修复版本加入了标识符白名单、路径校验、常量时间比较等边界防护。
+- 安全修复版本加入了标识符白名单、路径校验、常量时间比较、登录限流与 HMAC 令牌。
 
 ## UIC-1 统一接口
 

@@ -1,6 +1,16 @@
 # Changelog
 
-本项目的所有重要变更记录在此。版本号以根目录 `VERSION` 为准。
+本项目的所有变更记录在此。版本号以根目录 `VERSION` 为准。
+
+## 1.3.0 - 2026-11-05
+
+### Security
+
+- 认证启用时拒绝示例默认 `auth.password` / `auth.secret_key`，避免公开默认凭据被直接使用。
+- token 改为 HMAC-SHA256 签名（nonce + 口令证明 + 过期时间），不再使用可逆的 MD5 混淆；升级后旧 token 失效，需要重新登录。
+- 新增登录限流 `auth.login_rate_limit`（默认 20 次/分钟/IP，0 关闭），分享密码登录同样受限；`Cache::increment()` 使用文件锁保证并发下计数准确。
+- UIC-1 明文密码登录默认要求 HTTPS（`auth.require_https`，回环地址例外；反代可设 `auth.trust_proxy`）。
+- 调试中继不再向客户端回显内部解析异常；站点移除无 SRI 的外部统计脚本。
 
 ## 1.2.1 - 2026-10-27
 

@@ -450,12 +450,6 @@
         import('./hero-three.js').catch(function () {});
       });
     }
-    whenIdle(function () {
-      var script = document.createElement('script');
-      script.async = true;
-      script.src = '//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js';
-      document.body.appendChild(script);
-    }, 4000);
   }
 
   if (document.readyState === 'complete') {
