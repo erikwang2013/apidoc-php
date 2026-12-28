@@ -356,6 +356,58 @@ $nullParamsCaps = (new Controller())->uiCapabilities();
 check('UIC non-array request_params normalized', ($nullParamsCaps['code'] ?? null) === 0
     && ($nullParamsCaps['data']['contract'] ?? '') === '1.0');
 
+// non-scalar scalar params must fail as contract errors, not PHP TypeError
+$malformedParamCases = [
+    'token array' => [['token' => ['x']], 'getConfig', 401],
+    'appKey array' => [['token' => $adminToken, 'appKey' => ['default']], 'uiMenus', 412],
+    'password array' => [['password' => ['pw']], 'uiVerifyAuth', 402],
+    'share key array' => [['token' => $adminToken, 'key' => ['x']], 'uiGetApiShareDetail', 412],
+    'share index array' => [['token' => $adminToken, 'key' => 'share-test-1', 'index' => ['x']], 'handleApiShareAction', 412],
+];
+$malformedParamStatuses = [];
+foreach ($malformedParamCases as $label => [$params, $method, $expectedStatus]) {
+    ui_contract_config($params, $fixtureAppPath, ['cache' => ['enable' => false]]);
+    try {
+        (new Controller())->{$method}();
+        $malformedParamStatuses[$label] = 0;
+    } catch (HttpException $e) {
+        $malformedParamStatuses[$label] = $e->getStatusCode();
+    } catch (\Throwable $e) {
+        $malformedParamStatuses[$label] = -1;
+    }
+}
+check(
+    'UIC non-scalar scalar params rejected without TypeError',
+    array_values($malformedParamStatuses) === array_column($malformedParamCases, 2)
+);
+$shareTokenArrayStatus = 0;
+try {
+    (new ApiShare())->checkShareAuth(ConfigProvider::get(), ['shareKey' => 'share-test-1', 'token' => ['x']]);
+} catch (HttpException $e) {
+    $shareTokenArrayStatus = $e->getStatusCode();
+} catch (\Throwable $e) {
+    $shareTokenArrayStatus = -1;
+}
+check('share auth rejects non-string token without TypeError', $shareTokenArrayStatus === 401);
+$menuWarnings = [];
+set_error_handler(function (int $severity, string $message) use (&$menuWarnings): bool {
+    $menuWarnings[] = $message;
+    return true;
+});
+try {
+    ConfigProvider::set([
+        'title' => 'Demo',
+        'apps' => [['key' => 'default', 'title' => 'Default', 'path' => $fixtureAppPath]],
+        'auth' => ['enable' => false],
+        'cache' => ['enable' => false],
+        'request_params' => [],
+    ]);
+    (new \erikwang2013\apidoc\parses\ParseApiMenus(ConfigProvider::get()))->renderApiMenus('default');
+} finally {
+    restore_error_handler();
+}
+check('menu scan tolerates missing definitions config', $menuWarnings === []);
+
 // exportAllData: embedded details for one app, no per-leaf HTTP calls
 ui_contract_config(['token' => $adminToken, 'appKey' => 'default'], $fixtureAppPath);
 $export = (new Controller())->uiExportAllData();
@@ -656,6 +708,40 @@ check(
     'N1 global token renders a configured template',
     trim((string)($n1GlobalRender['data']['code'] ?? '')) === 'Sample global'
 );
+$malformedTemplateExtra = $publicAppExtra;
+$malformedTemplateExtra['code_template'] = [[
+    'title' => 'Sample',
+    'template' => 'tests/fixtures/templates/sample.tpl',
+    'select_mode' => 'api',
+    'multiple' => false,
+    'language' => 'text',
+    'form' => ['items' => []],
+]];
+$malformedTemplateCases = [
+    ['selected' => 'abc', 'form' => ['name' => 'ok']],
+    ['selected' => [['bad']], 'form' => ['name' => 'ok']],
+    ['selected' => [$menuKey], 'form' => 'bad'],
+];
+$malformedTemplateStatuses = [];
+foreach ($malformedTemplateCases as $case) {
+    ui_contract_config(array_merge([
+        'token' => $adminToken,
+        'appKey' => 'default',
+        'template' => 'Sample',
+    ], $case), $fixtureAppPath, $malformedTemplateExtra);
+    try {
+        (new Controller())->uiRenderCodeTemplate();
+        $malformedTemplateStatuses[] = 0;
+    } catch (HttpException $e) {
+        $malformedTemplateStatuses[] = $e->getStatusCode();
+    } catch (\Throwable $e) {
+        $malformedTemplateStatuses[] = -1;
+    }
+}
+check(
+    'UIC renderCodeTemplate tolerates malformed selected/form without TypeError',
+    array_unique($malformedTemplateStatuses) === [0]
+);
 
 // ---------- Phase 2b: declarative generator (in-memory, no side effects) ----------
 
@@ -857,6 +943,35 @@ check(
 );
 @unlink($generatedLegacyFile);
 @rmdir(__DIR__ . '/fixtures/generated');
+
+$malformedGeneratorCases = [
+    ['index' => 0, 'form' => 'bad', 'tables' => [], 'files' => []],
+    ['index' => 0, 'form' => ['appKey' => ['x']], 'tables' => [], 'files' => []],
+    ['index' => 0, 'form' => ['appKey' => 'default'], 'tables' => 'bad', 'files' => []],
+    ['index' => 0, 'form' => ['appKey' => 'default'], 'tables' => [], 'files' => 'bad'],
+    ['index' => 0, 'form' => ['appKey' => 'default'], 'tables' => [], 'files' => ['bad']],
+    ['index' => 0, 'form' => ['appKey' => 'default'], 'tables' => [], 'files' => [['name' => 'nope', 'value' => 'X', 'path' => 'tests/fixtures/generated']]],
+    ['index' => 0, 'form' => ['appKey' => 'default'], 'tables' => [], 'files' => [['name' => 'gen', 'value' => ['x'], 'path' => 'tests/fixtures/generated']]],
+    ['index' => ['x'], 'form' => ['appKey' => 'default'], 'tables' => [], 'files' => []],
+];
+$malformedGeneratorStatuses = [];
+foreach ($malformedGeneratorCases as $case) {
+    ui_contract_config(array_merge(['token' => $adminToken], $case), $fixtureAppPath, $generatorExtra);
+    try {
+        (new Controller())->createGenerator();
+        $malformedGeneratorStatuses[] = 0;
+    } catch (HttpException $e) {
+        $malformedGeneratorStatuses[] = $e->getStatusCode();
+    } catch (\Throwable $e) {
+        $malformedGeneratorStatuses[] = -1;
+    }
+}
+check(
+    'P2b legacy generator malformed params rejected without TypeError',
+    $malformedGeneratorStatuses === [412, 412, 0, 0, 412, 412, 412, 501]
+    && !file_exists(__DIR__ . '/fixtures/generated/Legacy.php')
+    && !file_exists(__DIR__ . '/fixtures/generated/.php')
+);
 
 // UIC-1 code templates skip selected APIs outside the authenticated app; legacy still rejects them.
 $countTemplateItem = array_merge($codeTemplateItem, ['template' => 'tests/fixtures/templates/count.tpl']);

@@ -162,7 +162,7 @@ class ParseApiMenus
                 continue;
             }else if (
                 !in_array($classNamespace, $filterControllers) &&
-                $this->config['definitions'] != $classNamespace
+                ($this->config['definitions'] ?? '') != $classNamespace
 
             ) {
                 $list[] = $classNamespace;
