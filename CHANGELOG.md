@@ -2,6 +2,16 @@
 
 本项目的所有变更记录在此。版本号以根目录 `VERSION` 为准。
 
+## 1.3.2 - 2026-12-29
+
+### Fixed
+
+- `Controller::init()` 将 `token`、`appKey`、`shareKey`、`key`、`password`、`path` 等标量控制参数统一转为字符串，非标量按空值处理，避免数组/对象入参在各路由触发 strict_types TypeError 与 500。
+- 代码模板 `renderCode()` 容忍非数组 `selected`/`form` 与非标量 `selected` 项；legacy 生成器在 `index`、`form`、`tables`、`files` 畸形时返回参数错误而不是 TypeError，并避免写出异常文件。
+- 分享相关入口校验 `shareKey`、`token`、`index` 类型，`appKeys`/`apiKeys` 统一按数组处理，防止非法缓存数据或请求参数引发类型错误。
+- `ParseApiMenus::scanDir()` 在配置缺少 `definitions` 时不再产生未定义下标警告。
+- 为以上畸形参数场景补充回归断言。
+
 ## 1.3.1 - 2026-12-29
 
 ### Fixed
