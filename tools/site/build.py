@@ -87,7 +87,7 @@ HOME_IMAGE = {
 DOCS = {
     "php": {
         "label": "PHP",
-        "version": "v1.3.1",
+        "version": "v1.3.2",
         "repo": "https://github.com/erikwang2013/apidoc-php",
         "release_url": "https://github.com/erikwang2013/apidoc-php/releases",
         "source_url": "https://github.com/erikwang2013/apidoc-php/blob/main/docs/ATTRIBUTES.md",
@@ -213,7 +213,7 @@ DOCS = {
     },
     "ui": {
         "label": "UI",
-        "version": "v3.4.3",
+        "version": "v3.4.4",
         "repo": "https://github.com/erikwang2013/apidoc-ui",
         "release_url": "https://github.com/erikwang2013/apidoc-ui",
         "source_url": "https://github.com/erikwang2013/apidoc-ui/blob/main/README.md",
@@ -271,7 +271,7 @@ FAQ = {
         ),
         (
             "三端能力已经完全一致了吗？",
-            "已对齐。UIC-1 的读接口、鉴权、文档、浏览器/中继调试、分享、缓存、生成器与导出由三端完整实现；Go 提供构建标签隔离的服务端执行器与 9 种定义解析，Rust 提供 9 种定义解析与 `ui: UiMode::Vue` 共享 UI。当前版本：UI 3.4.3 / PHP 1.3.1 / Go 1.1.1 / Rust 2.2.0。",
+            "已对齐。UIC-1 的读接口、鉴权、文档、浏览器/中继调试、分享、缓存、生成器与导出由三端完整实现；Go 提供构建标签隔离的服务端执行器与 9 种定义解析，Rust 提供 9 种定义解析与 `ui: UiMode::Vue` 共享 UI。当前版本：UI 3.4.4 / PHP 1.3.2 / Go 1.1.1 / Rust 2.2.0。",
         ),
         (
             "需要数据库或额外后端吗？",
@@ -297,7 +297,7 @@ FAQ = {
         ),
         (
             "Are all three backends fully aligned?",
-            "Yes. UIC-1 read endpoints, auth, docs, browser/relay debugging, sharing, cache, generators and exports are implemented on all three backends. Go adds build-tag-gated server executors and 9 definition formats; Rust adds 9 definition formats and the shared UI via `ui: UiMode::Vue`. Current versions: UI 3.4.3 / PHP 1.3.1 / Go 1.1.1 / Rust 2.2.0.",
+            "Yes. UIC-1 read endpoints, auth, docs, browser/relay debugging, sharing, cache, generators and exports are implemented on all three backends. Go adds build-tag-gated server executors and 9 definition formats; Rust adds 9 definition formats and the shared UI via `ui: UiMode::Vue`. Current versions: UI 3.4.4 / PHP 1.3.2 / Go 1.1.1 / Rust 2.2.0.",
         ),
         (
             "Does it need a database or extra backend?",
@@ -334,11 +334,11 @@ PETS = [
 VERSIONS = [
     {
         "key": "php",
-        "version": "v1.3.1",
-        "title": {"zh": "缓存过期与参数健壮性修复", "en": "Cache expiry and malformed input fixes"},
+        "version": "v1.3.2",
+        "title": {"zh": "畸形请求参数健壮性修复", "en": "Malformed request parameter hardening"},
         "points": {
-            "zh": ["`Cache::increment()` 遵守默认过期时间，登录限流计数文件不再永久残留", "JSON Schema 的 `const` 改为严格类型比较；畸形请求体与非标量参数不再触发 TypeError/500", "`Cache::set()` 改用唯一临时文件避免并发竞态，并补充回归断言"],
-            "en": ["`Cache::increment()` honors the default TTL, so login rate-limit counters no longer persist forever", "JSON Schema `const` now uses strict type comparison; malformed bodies and non-scalar params no longer trigger TypeError/500", "`Cache::set()` uses a unique temp file to avoid concurrent write races, with regression assertions added"],
+            "zh": ["标量控制参数统一收口，数组/对象入参不再触发 TypeError/500", "代码模板、legacy 生成器与分享入口校验畸形 `selected`/`form`/`files`/`index`，避免异常写文件与类型错误", "缺少 `definitions` 配置时菜单扫描不再产生警告，并补充回归断言"],
+            "en": ["Scalar control params are normalized so array/object inputs no longer trigger TypeError/500", "Code templates, legacy generator and share routes validate malformed `selected`/`form`/`files`/`index`, preventing bad file writes and type errors", "Menu scanning no longer warns when the `definitions` config is missing; regression assertions added"],
         },
     },
     {
@@ -361,11 +361,11 @@ VERSIONS = [
     },
     {
         "key": "ui",
-        "version": "v3.4.3",
-        "title": {"zh": "分享与 UIC-1 健壮性修复", "en": "Sharing and UIC-1 robustness fixes"},
+        "version": "v3.4.4",
+        "title": {"zh": "分享/调试与错误页安全修复", "en": "Share, debug and error page security fixes"},
         "points": {
-            "zh": ["补全分享 `shareKey` 传递与 URL 编码，修复 Markdown 文档分享查看与切换后参数丢失", "`postMessage` 拒绝非对象负载与原型链键，`ErrorCard` 校验 iframe URL 协议，调试事件名拒绝原型链键", "修复 UIC Go/Rust 菜单加载、空值遍历、特殊替换模式与 Markdown 渲染；回归测试增至 69 个；UIC-1 升级指南移至 docs/uic1-upgrade.md"],
-            "en": ["Share flow propagates `shareKey` with URL encoding, fixing Markdown doc sharing and params lost after doc switches", "`postMessage` rejects non-object payloads and prototype-chain keys; `ErrorCard` validates iframe URL protocols; debug event names reject prototype-chain keys", "Fixes UIC Go/Rust menu loading, null traversal, special replacement patterns and Markdown rendering; regression tests grow to 69; UIC-1 upgrade guide moves to docs/uic1-upgrade.md"],
+            "zh": ["`getObjectValueByKey` 拒绝原型链键，下载/分享新窗口校验 URL 协议并加 `noopener`", "调试事件失败原因非字符串不再崩溃，错误页 iframe URL 与查询串拼接修复", "修复调试嵌套 Query/Body/空 Body formdata、Blob 下载回收与非法正则，测试增至 76"],
+            "en": ["`getObjectValueByKey` rejects prototype-chain keys; download/share new windows validate URL protocol and add `noopener`", "Non-string debug event failure reasons no longer crash rendering; error iframe URL and query-string POST stitching fixed", "Fixes debug nested Query/Body/empty formdata, Blob download revocation and invalid regex; tests grow to 76"],
         },
     },
 ]
@@ -403,7 +403,7 @@ UI = {
         "install_sub": "下面是各语言的最小安装命令；框架接入、配置与完整示例在对应指南中。",
         "install_note": "每种指南都从最小可运行示例开始，再展开注解规则、场景与排错。",
         "versions_title": "当前版本",
-        "versions_sub": "版本日志与完整变更以各仓库 Releases 为准；四端均已完整实现 UIC-1，协作版本为 UI 3.4.3 / PHP 1.3.1 / Go 1.1.1 / Rust 2.2.0。",
+        "versions_sub": "版本日志与完整变更以各仓库 Releases 为准；四端均已完整实现 UIC-1，协作版本为 UI 3.4.4 / PHP 1.3.2 / Go 1.1.1 / Rust 2.2.0。",
         "release_notes": "查看 Releases",
         "pets_title": "项目宠物，十二种情绪。",
         "pets_sub": "它是一页会走路的文档。每个表情都是独立 SVG，自带动效，并遵循 prefers-reduced-motion。",
@@ -484,7 +484,7 @@ UI = {
         "install_sub": "The minimum install command for each stack. Framework setup, config and complete examples live in the guides.",
         "install_note": "Every guide starts from a minimal runnable example, then covers annotation rules, scenarios and troubleshooting.",
         "versions_title": "Current versions",
-        "versions_sub": "Full changelogs and release assets live on each repository's Releases page; all four editions implement UIC-1, at UI 3.4.3 / PHP 1.3.1 / Go 1.1.1 / Rust 2.2.0.",
+        "versions_sub": "Full changelogs and release assets live on each repository's Releases page; all four editions implement UIC-1, at UI 3.4.4 / PHP 1.3.2 / Go 1.1.1 / Rust 2.2.0.",
         "release_notes": "View Releases",
         "pets_title": "The project pet, twelve moods.",
         "pets_sub": "It is a walking documentation page. Every expression is a standalone SVG with its own motion, honoring prefers-reduced-motion.",
@@ -1334,7 +1334,7 @@ async fn get_user() {}''', "rust", "user.rs", "cmp-rust"),
         ("apidoc-php", "GitHub", DOCS["php"]["repo"]),
         ("apidoc-go", "v1.1.1", DOCS["go"]["repo"]),
         ("apidoc-rust", "v2.2.0", DOCS["rust"]["repo"]),
-        ("apidoc-ui", "v3.4.3", DOCS["ui"]["repo"]),
+        ("apidoc-ui", "v3.4.4", DOCS["ui"]["repo"]),
     ]
     download_links_html = "".join(
         f'<a href="{url}" target="_blank" rel="noopener">{label}<span>{meta}</span></a>' for label, meta, url in download_links
