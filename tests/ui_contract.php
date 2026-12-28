@@ -334,6 +334,27 @@ check(
 );
 unset($_SERVER['HTTP_AUTHORIZATION']);
 $_GET = [];
+// malformed param types must fail as contract errors, not PHP TypeError
+ui_contract_config(['token' => $adminToken, 'appKey' => 'default', 'path' => ['bad']], $fixtureAppPath, ['cache' => ['enable' => false]]);
+$badPathError = '';
+try {
+    (new Controller())->uiDetail();
+} catch (\Throwable $e) {
+    $badPathError = get_class($e) . ':' . $e->getMessage();
+}
+check('UIC array path rejected without TypeError', $badPathError === 'erikwang2013\\apidoc\\exception\\ErrorException:${path}目录不存在');
+$badMd = (new Controller())->uiDocDetail();
+check('UIC array doc path rejected without TypeError', ($badMd['code'] ?? null) === 4006
+    && ($badMd['message'] ?? '') === '缺少必要参数path');
+ConfigProvider::set([
+    'title' => 'Demo',
+    'apps' => [['key' => 'default', 'title' => 'Default', 'path' => $fixtureAppPath]],
+    'auth' => ['enable' => false],
+    'request_params' => null,
+]);
+$nullParamsCaps = (new Controller())->uiCapabilities();
+check('UIC non-array request_params normalized', ($nullParamsCaps['code'] ?? null) === 0
+    && ($nullParamsCaps['data']['contract'] ?? '') === '1.0');
 
 // exportAllData: embedded details for one app, no per-leaf HTTP calls
 ui_contract_config(['token' => $adminToken, 'appKey' => 'default'], $fixtureAppPath);

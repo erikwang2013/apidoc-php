@@ -60,6 +60,9 @@ class ApiShare
     }
 
     public function getSharePageList($config,$pageIndex,$pageSize){
+        // 分页参数来自查询串,数组/非数字/负数一律回退到首页
+        $pageIndex = max(1, (int)$pageIndex);
+        $pageSize = max(1, (int)$pageSize);
         // 两端裁剪后再拼接: 兼容 APIDOC_STORAGE_PATH 未带结尾分隔符的部署(否则静默扫不到文件,列表恒空)
         $path = rtrim(APIDOC_STORAGE_PATH, "/\\") . '/' . trim((string)$config['cache']['folder'], "/\\") . "/share";
 

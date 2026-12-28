@@ -14,6 +14,7 @@ use erikwang2013\apidoc\utils\Cache;
 use erikwang2013\apidoc\utils\ConfigProvider;
 use erikwang2013\apidoc\utils\DirAndFile;
 use erikwang2013\apidoc\utils\Helper;
+use erikwang2013\apidoc\utils\Request;
 
 error_reporting(E_ALL);
 $root = dirname(__DIR__);
@@ -95,6 +96,10 @@ $apiShare = new ApiShare();
 $apiShare->addApiShare(['name' => '冒烟分享', 'type' => 'api', 'apiKeys' => ['k1']]);
 $list = $apiShare->getSharePageList(['cache' => ['folder' => 'apidoc']], 1, 5);
 check('分享列表可见(修复前恒为空)', ($list['total'] ?? 0) >= 1);
+$listBadArray = $apiShare->getSharePageList(['cache' => ['folder' => 'apidoc']], ['bad'], 5);
+$listBadStr = $apiShare->getSharePageList(['cache' => ['folder' => 'apidoc']], 'abc', 5);
+check('分享列表: 非法 pageIndex 回退首页而非 TypeError', ($listBadArray['data'] ?? []) !== []
+    && ($listBadStr['data'] ?? []) !== []);
 
 // ---------- 6. Auth: 配置校验 + token 回环 ----------
 $throwOk = false;
@@ -172,6 +177,24 @@ $incKey = 'smoke/inc/' . getmypid();
 $incCache->delete($incKey);
 check('cache: increment 原子自增', $incCache->increment($incKey) === 1 && $incCache->increment($incKey) === 2);
 $incCache->delete($incKey);
+$incExpireCache = new Cache(['expire' => 120]);
+$incExpireKey = 'smoke/inc-expire/' . getmypid();
+$incExpireCache->delete($incExpireKey);
+$incExpireCache->increment($incExpireKey);
+$incRaw = (string)@file_get_contents($incExpireCache->getCacheKey($incExpireKey));
+check('cache: increment 默认使用缓存有效期(修复前永久)', substr($incRaw, 8, 12) === '000000000120');
+$incExpireCache->delete($incExpireKey);
+$incExplicitKey = 'smoke/inc-expire-explicit/' . getmypid();
+$incExpireCache->increment($incExplicitKey, 1, 60);
+$incRaw = (string)@file_get_contents($incExpireCache->getCacheKey($incExplicitKey));
+check('cache: increment 显式有效期生效', substr($incRaw, 8, 12) === '000000000060');
+$incExpireCache->delete($incExplicitKey);
+
+// ---------- 7d. Request: 非 JSON/空 body 归一为空数组 ----------
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_GET = [];
+check('request: POST 非法/空 body 的 param 仍是数组', (new Request())->param() === []);
+$_SERVER['REQUEST_METHOD'] = 'GET';
 
 // ---------- 8. 模板条件求值器(无 eval) 端到端 ----------
 $pwn = sys_get_temp_dir() . '/apidoc-smoke-pwned';

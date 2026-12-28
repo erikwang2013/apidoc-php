@@ -73,7 +73,7 @@ class JsonSchemaValidator
         if (isset($schema['enum']) && is_array($schema['enum']) && !in_array($data, $schema['enum'], true)) {
             $errors[] = self::error($path, 'value is not one of the allowed values');
         }
-        if (array_key_exists('const', $schema) && $data != $schema['const']) {
+        if (array_key_exists('const', $schema) && !self::jsonEquals($data, $schema['const'])) {
             $errors[] = self::error($path, 'value must equal the const value');
         }
         $type = isset($schema['type']) ? $schema['type'] : null;
@@ -162,5 +162,31 @@ class JsonSchemaValidator
     protected static function error(string $path, string $message): array
     {
         return ['path' => $path, 'message' => $message];
+    }
+
+    /**
+     * JSON 值相等:数字按数值比较(int/float 互通),其余同类型严格比较;
+     * 不能用 PHP 的 ==,否则 0/false/"0"/null 会互相误判
+     */
+    protected static function jsonEquals($left, $right): bool
+    {
+        if ((is_int($left) || is_float($left)) && (is_int($right) || is_float($right))) {
+            return $left == $right;
+        }
+        if (gettype($left) !== gettype($right)) {
+            return false;
+        }
+        if (is_array($left)) {
+            if (count($left) !== count($right)) {
+                return false;
+            }
+            foreach ($left as $key => $value) {
+                if (!array_key_exists($key, $right) || !self::jsonEquals($value, $right[$key])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return $left === $right;
     }
 }
