@@ -34,10 +34,14 @@ class ParseCodeTemplate
 
         //解析接口数据
         $tplData = [];
+        $selected = $params['selected'] ?? [];
+        if (!is_array($selected)) {
+            $selected = [];
+        }
         if (($codeTemplate['select_mode'] ?? '') == 'controller'){
             $parseApiMenusService = new ParseApiMenus($this->config);
             $scopeService = $filterOutOfScope ? new ParseApiDetail($this->config) : null;
-            $controllers = $params['selected'] ?? [];
+            $controllers = $selected;
             if (!empty($controllers) && count($controllers) > 0) {
                 $controllerList = [];
                 foreach ($controllers as $class) {
@@ -60,11 +64,14 @@ class ParseCodeTemplate
             }
         }else{
             // api
-            $apis = $params['selected'] ?? [];
+            $apis = $selected;
             if (!empty($apis) && count($apis) > 0) {
                 $parseApiDetailService = new ParseApiDetail($this->config);
                 $apiList = [];
                 foreach ($apis as $key) {
+                    if (!is_scalar($key)) {
+                        continue;
+                    }
                     $apiKey = urldecode((string)$key);
                     if ($filterOutOfScope) {
                         $class = strstr($apiKey, '@', true);
@@ -94,7 +101,7 @@ class ParseCodeTemplate
             ]);
         }
         $tplParams = [
-            'form'=>  $params['form'] ?? [],
+            'form'=> isset($params['form']) && is_array($params['form']) ? $params['form'] : [],
             'data'=>$tplData
         ];
         $html = (new ParseTemplate())->compile($templatePath,$tplParams);

@@ -108,7 +108,7 @@ class ApiShare
 
     public function getShareDetailByKey($shareKey)
     {
-        if (empty($shareKey)) {
+        if (empty($shareKey) || !is_scalar($shareKey)) {
             throw new ErrorException('field not found', ['field' => 'shareKey']);
         }
         $cache = new Cache();
@@ -140,6 +140,9 @@ class ApiShare
             //验证密码
             if (empty($params['token'])) {
                 throw new ErrorException("token not found");
+            }
+            if (!is_string($params['token'])) {
+                throw new ErrorException("token error");
             }
             // password 已是 md5(明文),与 createToken 的入参一致,不能再 md5
             $checkAuth = (new Auth($config))->checkToken($params['token'], $cacheData['password']);
@@ -200,12 +203,12 @@ class ApiShare
     public function getShareData($config, $key)
     {
         $shareData = $this->getShareDetailByKey($key);
-        $filterAppKeys = !empty($shareData['appKeys']) ? $shareData['appKeys'] : [];
+        $filterAppKeys = !empty($shareData['appKeys']) && is_array($shareData['appKeys']) ? $shareData['appKeys'] : [];
         // true: 分享动作拿到的数据不能含应用密码明文
         $configApps = Helper::handleAppsConfig($config['apps'], true, $config);
         $appList = static::getAppShareApis($config, $configApps, "", $filterAppKeys, true);
-        if ($shareData['type'] == 'api') {
-            $appList = Helper::filterTreeNodesByKeys($appList, $shareData['apiKeys'], 'menuKey');
+        if (($shareData['type'] ?? '') == 'api') {
+            $appList = Helper::filterTreeNodesByKeys($appList, (array)($shareData['apiKeys'] ?? []), 'menuKey');
         }
         return [
             'shareData' => $shareData,
@@ -215,8 +218,10 @@ class ApiShare
 
     public function handleApiShareAction($config, $key, $index)
     {
-
-        $actionConfig = $config['share']['actions'][$index];
+        if (!is_scalar($index)) {
+            return false;
+        }
+        $actionConfig = $config['share']['actions'][$index] ?? null;
         if (!empty($actionConfig['click'])) {
             $data = $this->getShareData($config, $key);
             $res = $actionConfig['click']($data['shareData'], $data['apiData']);

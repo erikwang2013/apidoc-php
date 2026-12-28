@@ -42,16 +42,22 @@ class Index
     }
 
     public function create($params){
-        $appKey = $params['form']['appKey'];
-        $currentAppConfig = Helper::getCurrentAppConfig($appKey);
-        $currentApps = $currentAppConfig['apps'];
-        $currentApp  = $currentAppConfig['appConfig'];
-        // 生成器未配置时拒绝执行
+        if (!is_array($params)) {
+            $params = [];
+        }
+        // 生成器未配置时拒绝执行(先校验 index,再解析 appKey)
         $index = $params['index'] ?? null;
-        if (empty($this->config['generator']) || !is_scalar($index) || !isset($this->config['generator'][$index])){
+        if (empty($this->config['generator']) || !is_scalar($index) || !isset($this->config['generator'][$index])
+            || !is_array($this->config['generator'][$index])){
             throw new ErrorException("generator config is empty");
         }
         $generatorItem = $this->config['generator'][$index];
+        $form = isset($params['form']) && is_array($params['form']) ? $params['form'] : [];
+        $appKey = isset($form['appKey']) && is_scalar($form['appKey']) ? (string)$form['appKey'] : '';
+        $params['form'] = $form;
+        $currentAppConfig = Helper::getCurrentAppConfig($appKey);
+        $currentApps = $currentAppConfig['apps'];
+        $currentApp  = $currentAppConfig['appConfig'];
 
         $checkParams = $this->checkFilesAndHandleParams($generatorItem,$params,$currentApps);
         $tplParams = $checkParams['tplParams'];
@@ -90,27 +96,39 @@ class Index
      * @return array
      */
     protected function checkFilesAndHandleParams($generatorItem,$params,$currentApps){
+        $form = isset($params['form']) && is_array($params['form']) ? $params['form'] : [];
+        $tables = isset($params['tables']) && is_array($params['tables']) ? $params['tables'] : [];
+        $files = isset($params['files']) && is_array($params['files']) ? $params['files'] : [];
         // 组成模板参数
         $tplParams=[
-            'form'=>$params['form'],
-            'tables'=>$params['tables'],
+            'form'=>$form,
+            'tables'=>$tables,
             'app'=>$currentApps
         ];
         $createFiles = [];
-        if (!empty($params['files']) && count($params['files'])>0) {
-            $files = $params['files'];
+        if (!empty($files) && count($files)>0) {
+            $configuredFiles = isset($generatorItem['files']) && is_array($generatorItem['files']) ? $generatorItem['files'] : [];
             foreach ($files as $file) {
-                $fileConfig = Helper::getArrayFind($generatorItem['files'], function ($item) use ($file) {
-                    if ($file['name'] === $item['name']) {
+                if (!is_array($file) || !isset($file['name']) || !is_scalar($file['name'])
+                    || !isset($file['path']) || !is_string($file['path']) || $file['path'] === ''
+                    || !isset($file['value']) || !is_scalar($file['value'])) {
+                    throw new ErrorException("invalid params", ['field' => 'files']);
+                }
+                $fileConfig = Helper::getArrayFind($configuredFiles, function ($item) use ($file) {
+                    if (is_array($item) && isset($item['name']) && $file['name'] === $item['name']) {
                         return true;
                     }
                     return false;
                 });
+                if (!is_array($fileConfig) || !isset($fileConfig['template']) || !is_string($fileConfig['template'])) {
+                    throw new ErrorException("file not found", ['file' => (string)$file['name']]);
+                }
 
                 $filePath = $file['path'];
+                $fileValue = (string)$file['value'];
                 if (!empty($fileConfig['namespace'])) {
-                    $fileNamespace = Helper::replaceCurrentAppTemplate($fileConfig['namespace'], $currentApps);
-                    $fileNamespace = Helper::replaceTemplate($fileNamespace, $params['form'],"form.");
+                    $fileNamespace = Helper::replaceCurrentAppTemplate((string)$fileConfig['namespace'], $currentApps);
+                    $fileNamespace = Helper::replaceTemplate($fileNamespace, $form,"form.");
                 } else {
                     $fileNamespace = $filePath;
                 }
@@ -119,9 +137,9 @@ class Index
                     $fileNamespace = substr($fileNamespace, 0, strlen($fileNamespace) - 1);
                 }
                 $template = Helper::replaceCurrentAppTemplate($fileConfig['template'], $currentApps);
-                $template = Helper::replaceTemplate($template, $params['form'],"form.");
+                $template = Helper::replaceTemplate($template, $form,"form.");
                 $tplParams[$file['name']] = [
-                    'class_name' => $file['value'],
+                    'class_name' => $fileValue,
                     'path' => $filePath,
                     'namespace' => $fileNamespace,
                     'template' => $template
@@ -151,7 +169,7 @@ class Index
                     }
                     $type = "file";
                 } else {
-                    $fileName = !empty($file['value']) ? $file['value'] : "";
+                    $fileName = $fileValue;
                     // 拼接文件名后重新校验，防止 value 中的 .. 穿越
                     $fileFullPath = $this->resolvePath($filePath . "/" . $fileName . ".php");
                     if ($fileFullPath === false) {
@@ -195,12 +213,16 @@ class Index
         }
 
         $res="";
-        $tabls = $tplParams['tables'];
+        $tabls = isset($tplParams['tables']) && is_array($tplParams['tables']) ? $tplParams['tables'] : [];
+        $form = isset($tplParams['form']) && is_array($tplParams['form']) ? $tplParams['form'] : [];
         $newTables = [];
         $createModels = [];
         if (!empty($tabls) && count($tabls)){
+            $tableConfig = isset($generatorItem['table']) && is_array($generatorItem['table']) ? $generatorItem['table'] : [];
             foreach ($tabls as $k=>$table) {
-                $tableConfig = $generatorItem['table'];
+                if (!is_array($table)) {
+                    throw new ErrorException("invalid params", ['field' => 'tables']);
+                }
                 // 模型相关变量默认空值，仅 model_name 非空时组装，避免使用未定义变量
                 $fileFullPath="";
                 $namespace = "";
@@ -208,12 +230,18 @@ class Index
                 $template = "";
                 $templatePath = "";
                 if (!empty($table['model_name'])){
-                    $this->assertIdentifier($table['model_name'],'model_name');
-                    $namespace = Helper::replaceCurrentAppTemplate($tableConfig['items'][$k]['namespace'], $currentApps);
-                    $namespace = Helper::replaceTemplate($namespace, $params['form'],"form.");
-                    $path = Helper::replaceCurrentAppTemplate($tableConfig['items'][$k]['path'], $currentApps);
-                    $path = Helper::replaceTemplate($path, $params['form'],"form.");
-                    $template = $tableConfig['items'][$k]['template'];
+                    $modelName = $this->assertIdentifier($table['model_name'],'model_name');
+                    $itemConfig = $tableConfig['items'][$k] ?? null;
+                    if (!is_array($itemConfig)
+                        || !isset($itemConfig['namespace'], $itemConfig['path'], $itemConfig['template'])
+                        || !is_string($itemConfig['namespace']) || !is_string($itemConfig['path']) || !is_string($itemConfig['template'])) {
+                        throw new ErrorException("invalid params", ['field' => 'tables']);
+                    }
+                    $namespace = Helper::replaceCurrentAppTemplate($itemConfig['namespace'], $currentApps);
+                    $namespace = Helper::replaceTemplate($namespace, $form,"form.");
+                    $path = Helper::replaceCurrentAppTemplate($itemConfig['path'], $currentApps);
+                    $path = Helper::replaceTemplate($path, $form,"form.");
+                    $template = $itemConfig['template'];
 
                     // 验证模板是否存在
                     $templatePath = $this->resolvePath($template);
@@ -222,9 +250,9 @@ class Index
                             'template' => $template
                         ]);
                     }
-                    $tplParams['tables'][$k]['class_name'] =$table['model_name'];
+                    $tplParams['tables'][$k]['class_name'] = $modelName;
                     // 验证模型是否已存在(路径必须位于 APIDOC_ROOT_PATH 内，防路径穿越写入)
-                    $fileName = $table['model_name'];
+                    $fileName = $modelName;
                     $fileFullPath = $this->resolvePath($path . "/" . $fileName . ".php");
                     if ($fileFullPath === false) {
                         throw new ErrorException("path not found", [
@@ -241,9 +269,10 @@ class Index
                     $table['model_path']=$path;
                 }
                 // 验证表是否存在
-                if ($table['table_name']){
-                    $this->assertIdentifier($table['table_name'],'table_name');
-                    $table_name = $this->databaseConfig['prefix'].$table['table_name'];
+                $tableName = $table['table_name'] ?? '';
+                if (!empty($tableName)){
+                    $tableName = $this->assertIdentifier($tableName,'table_name');
+                    $table_name = $this->databaseConfig['prefix'].$tableName;
                     $isTable = $this->config['database_query_function']('SHOW TABLES LIKE '."'".$table_name."'");
                     if ($isTable){
                         throw new ErrorException("datatable already exists",  [
@@ -317,6 +346,9 @@ class Index
      * @return mixed
      */
     protected function createTable($table){
+        if (!isset($table['datas']) || !is_array($table['datas'])) {
+            throw new ErrorException("invalid params", ['field' => 'tables']);
+        }
         $datas = $table['datas'];
         $comment= "";
         if (!empty($table['table_comment'])){
@@ -327,6 +359,10 @@ class Index
         $main_keys = '';
         $defaultNullTypes = ['timestamp'];
         foreach ($datas as $k=>$item){
+            if (!is_array($item)) {
+                throw new ErrorException("invalid params", ['field' => 'tables']);
+            }
+            $item += ['field' => '', 'type' => '', 'desc' => ''];
             if (!empty($item['not_table_field'])){
                 continue;
             }

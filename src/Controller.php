@@ -44,6 +44,14 @@ class Controller
         if (!is_array($this->requestParams)) {
             $this->requestParams = [];
         }
+        // 标量控制参数统一转为字符串,数组/对象等非标量按空值处理,避免下游 strict_types TypeError
+        foreach (['token', 'appKey', 'shareKey', 'lang', 'path', 'password', 'key', 'sessionId', 'name', 'type'] as $stringKey) {
+            if (isset($this->requestParams[$stringKey])) {
+                $this->requestParams[$stringKey] = is_scalar($this->requestParams[$stringKey])
+                    ? (string)$this->requestParams[$stringKey]
+                    : '';
+            }
+        }
         if (empty($this->requestParams['token'])) {
             $authorization = (new Request())->header('Authorization');
             if (stripos($authorization, 'Bearer ') === 0) {
@@ -87,7 +95,8 @@ class Controller
             //分享
             $shareData = (new ApiShare())->checkShareAuth($config, $params);
             $appKey = !empty($params['appKey']) ? $params['appKey'] : "";
-            if (!empty($shareData['appKeys']) && !in_array($appKey, $shareData['appKeys'])) {
+            $shareAppKeys = (array)($shareData['appKeys'] ?? []);
+            if (!empty($shareAppKeys) && !in_array($appKey, $shareAppKeys)) {
                 throw new ErrorException("share not exists");
             }
             return $shareData;
@@ -130,7 +139,7 @@ class Controller
             // 接口分享
             $shareData = (new ApiShare())->checkShareAuth($this->config, $params);
             if (!empty($shareData['appKeys'])) {
-                return ConfigProvider::getFeConfig($shareData['appKeys']);
+                return ConfigProvider::getFeConfig((array)$shareData['appKeys']);
             }
             return ConfigProvider::getFeConfig();
         }
@@ -187,7 +196,7 @@ class Controller
         $apiData = $this->getApiMenusByAppKey($appKey);
         $groups = !empty($currentApp['groups']) ? $currentApp['groups'] : [];
         if (!empty($params['shareKey']) && $shareData['type'] == 'api') {
-            $apiData['data'] = Helper::filterTreeNodesByKeys($apiData['data'], $shareData['apiKeys'], 'menuKey');
+            $apiData['data'] = Helper::filterTreeNodesByKeys($apiData['data'], (array)($shareData['apiKeys'] ?? []), 'menuKey');
         }
         $json = [
             'data' => $apiData['data'],
@@ -527,7 +536,7 @@ class Controller
         if (empty($params['key'])) {
             throw new ErrorException('field not found', ['field' => 'key']);
         }
-        if (!isset($params['index'])) {
+        if (!isset($params['index']) || !is_scalar($params['index'])) {
             throw new ErrorException('field not found', ['field' => 'index']);
         }
         $res = (new ApiShare())->handleApiShareAction($config, $params['key'], $params['index']);
