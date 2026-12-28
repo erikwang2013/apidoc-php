@@ -16,6 +16,7 @@ use erikwang2013\apidoc\protocol\debug\DebugTarget;
 use erikwang2013\apidoc\protocol\debug\Driver\GrpcDriver;
 use erikwang2013\apidoc\protocol\debug\Driver\Http2Driver;
 use erikwang2013\apidoc\protocol\debug\Driver\Http3Driver;
+use erikwang2013\apidoc\protocol\Support\JsonSchemaValidator;
 use erikwang2013\apidoc\utils\ConfigProvider;
 
 error_reporting(E_ALL);
@@ -557,6 +558,17 @@ check('chained ref rejects invalid sample', ($chainBad['definitions'][0]['messag
 check('chained ref invalid sample path', ($chainBad['definitions'][0]['messages'][0]['sampleValidation']['errors'][0]['path'] ?? '') === '$.name');
 check('json schema sample error has severity', ($chainBad['definitions'][0]['messages'][0]['sampleValidation']['errors'][0]['severity'] ?? '') === 'error');
 check('json schema sample has warnings', array_key_exists('warnings', $chainBad['definitions'][0]['messages'][0]['sampleValidation'] ?? []));
+// ---------- JSON Schema const 严格相等 ----------
+$noRef = static function (string $ref): ?array {
+    return null;
+};
+check('const 0 rejects false', JsonSchemaValidator::validate(['const' => 0], false, $noRef) !== []);
+check('const false rejects empty array', JsonSchemaValidator::validate(['const' => false], [], $noRef) !== []);
+check('const 0 rejects string "0"', JsonSchemaValidator::validate(['const' => 0], '0', $noRef) !== []);
+check('const 0 rejects null', JsonSchemaValidator::validate(['const' => 0], null, $noRef) !== []);
+check('const accepts numerically equal int/float', JsonSchemaValidator::validate(['const' => 1], 1.0, $noRef) === []);
+check('const accepts object in any key order', JsonSchemaValidator::validate(['const' => ['a' => 1, 'b' => [true, null]]], ['b' => [true, null], 'a' => 1], $noRef) === []);
+check('const rejects nested type mismatch', JsonSchemaValidator::validate(['const' => ['a' => 0]], ['a' => false], $noRef) !== []);
 $classDefRef = new ReflectionClass(\Tests\Fixtures\Protocol\ClassDefinitionFixture::class);
 $classDef = $renderer->render($classDefRef, $classDefRef->getMethod('inherited'), (new ParseApiDetail($config))->parseApiMethod($classDefRef, $classDefRef->getMethod('inherited')));
 check('class-level definition inherited', ($classDef['definitions'][0]['source'] ?? '') === 'tests/fixtures/protocol/json-schema/user.json');

@@ -41,6 +41,9 @@ class Controller
         } else {
             $this->requestParams = (new Request())->param();
         }
+        if (!is_array($this->requestParams)) {
+            $this->requestParams = [];
+        }
         if (empty($this->requestParams['token'])) {
             $authorization = (new Request())->header('Authorization');
             if (stripos($authorization, 'Bearer ') === 0) {
@@ -252,11 +255,11 @@ class Controller
         $this->init(false);
         $config = $this->config;
         $params = $this->requestParams;
-        if (empty($params['path'])) {
+        if (empty($params['path']) || !is_scalar($params['path'])) {
             throw new ErrorException("path not found");
         }
         $appKey = !empty($params['appKey']) ? $params['appKey'] : "";
-        $apiKey = urldecode($params['path']);
+        $apiKey = urldecode((string)$params['path']);
         $this->assertShareApiAllowed($this->checkAuth(), $apiKey);
         if (!empty($config['cache']) && $config['cache']['enable']) {
             // 清洗 path 防止 ../ 等穿越写缓存文件
@@ -312,14 +315,14 @@ class Controller
         $params = $this->requestParams;
         $this->checkAuth();
         try {
-            if (empty($params['path'])) {
+            if (empty($params['path']) || !is_scalar($params['path'])) {
                 throw new ErrorException("mdPath not found");
             }
             if (empty($params['appKey'])) {
                 throw new ErrorException("appkey not found");
             }
 
-            $path = urldecode($params['path']);
+            $path = urldecode((string)$params['path']);
             $content = (new ParseMarkdown($config))->getContent($params['appKey'], $path, $this->lang);
             $res = [
                 'content' => $content,

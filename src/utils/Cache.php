@@ -216,8 +216,9 @@ class Cache
 
         $data   = "<?php\n//" . sprintf('%012d', $expire) . "\n exit();?>\n" . $data;
 
-        // 先写临时文件再 rename 原子替换,避免并发下读到写了一半的文件
-        $tmpFile = $filename . '.tmp';
+        // 先写临时文件再 rename 原子替换,避免并发下读到写了一半的文件;
+        // 临时文件名按进程/随机后缀区分,避免同 key 并发写互相覆盖同一个 .tmp
+        $tmpFile = $filename . '.' . getmypid() . '.' . bin2hex(random_bytes(4)) . '.tmp';
         $result  = @file_put_contents($tmpFile, $data);
 
         if ($result !== false && @rename($tmpFile, $filename)) {
@@ -241,6 +242,8 @@ class Cache
      */
     public function increment(string $name, int $step = 1, int $expire = 0): int
     {
+        // set() 把 0 当永久,这里 0/负数按文档语义回退到缓存默认 expire
+        $expire = $expire > 0 ? $expire : null;
         $dir = rtrim($this->options['path'], '/\\');
         if (!is_dir($dir)) {
             @mkdir($dir, 0755, true);

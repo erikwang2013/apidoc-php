@@ -56,7 +56,9 @@ class Request
         if ($method == "GET"){
             return $this->get;
         }
-        return $this->input();
+        $input = $this->input();
+        // 空/非法 JSON body 归一为空数组,避免下游把 null/标量当参数数组用
+        return is_array($input) ? $input : [];
     }
 
 }

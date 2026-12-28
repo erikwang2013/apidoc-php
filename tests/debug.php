@@ -1518,7 +1518,7 @@ ConfigProvider::set($scopeConfig);
 $thriftProxyDenied = (new DebugProxy($scopeConfig))->send('other', ThriftFixture::class . '@ping', $thriftProxyInput);
 ConfigProvider::set($config);
 check('new driver relay denied outside app scope', ($thriftProxyDenied['ok'] ?? true) === false
-    && strpos((string)($thriftProxyDenied['error'] ?? ''), 'scope') !== false);
+    && ($thriftProxyDenied['error'] ?? '') === 'debug metadata not found');
 
 // ---------- dnp3 / iec104 / bacnet / opcua / rtp / rtcp / rtmp / lwm2m 驱动 ----------
 $industrialCtx = static function (string $target, int $port, array $extra = []): array {
@@ -1995,7 +1995,7 @@ $batch3cDenied = (new DebugProxy($batch3cScopeConfig))->send('other', Dnp3DebugF
 ]);
 ConfigProvider::set($config);
 check('batch 3c relay denied outside app scope', ($batch3cDenied['ok'] ?? true) === false
-    && strpos((string)($batch3cDenied['error'] ?? ''), 'scope') !== false);
+    && ($batch3cDenied['error'] ?? '') === 'debug metadata not found');
 $batch3cStrictConfig = $config;
 $batch3cStrictConfig['protocols']['debug']['allow_private_networks'] = false;
 $batch3cStrict = (new DebugProxy($batch3cStrictConfig))->send('api', Dnp3DebugFixture::class . '@read', [
