@@ -2,6 +2,16 @@
 
 本项目的所有变更记录在此。版本号以根目录 `VERSION` 为准。
 
+## 1.3.1 - 2026-12-29
+
+### Fixed
+
+- `Cache::increment()` 现在遵守默认过期时间，登录限流计数文件不再永久残留。
+- `JsonSchemaValidator` 的 `const` 比较改为严格类型比较。
+- 修复畸形 POST 请求体、非数组 `request_params`、非标量 `path` 与数组/字符串 `pageIndex` 引发的 TypeError/500，统一按请求参数约定处理。
+- `Cache::set()` 改用唯一临时文件，避免并发写入共用 `.tmp` 的竞态。
+- 更新调试脚本中已过期的 scope 拒绝断言，并为上述修复补充回归断言。
+
 ## 1.3.0 - 2026-11-05
 
 ### Security
