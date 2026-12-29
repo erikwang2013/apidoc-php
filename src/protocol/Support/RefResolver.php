@@ -191,22 +191,35 @@ class RefResolver
             if (array_key_exists($realpath, $documents)) {
                 $documentRoot = $documents[$realpath];
             } else {
-                if (!$ctx->push($realpath)) {
-                    array_pop($state['stack']);
-                    return array_merge($siblings, self::emptyStub());
-                }
-                $content = $ctx->read();
-                $document = $content === null ? null : $load($content);
-                $documentRoot = [];
-                if (is_array($document)) {
-                    // 整份外部文档在“当前文件”位置上展开, 其内部相对引用才能按自身目录解析
-                    $documentRoot = self::expandNode($document, $document, $ctx, $load, $state, $depth + 1);
-                }
-                $ctx->pop();
-                if (!is_array($document)) {
-                    array_pop($state['stack']);
-                    $ctx->error('unable to parse $ref: ' . $ref);
-                    return array_merge($siblings, self::emptyStub());
+                $rawDocuments = self::documents($ctx);
+                if (array_key_exists($realpath, $rawDocuments)) {
+                    // 文件已由 resolve() 加载并以 visited 标记过,这里直接复用并进入其文件上下文展开
+                    $document = $rawDocuments[$realpath];
+                    $ctx->enterFile($realpath);
+                    try {
+                        $documentRoot = self::expandNode($document, $document, $ctx, $load, $state, $depth + 1);
+                    } finally {
+                        $ctx->leaveFile();
+                    }
+                } else {
+                    if (!$ctx->push($realpath)) {
+                        array_pop($state['stack']);
+                        return array_merge($siblings, self::emptyStub());
+                    }
+                    $content = $ctx->read();
+                    $document = $content === null ? null : $load($content);
+                    $documentRoot = [];
+                    if (is_array($document)) {
+                        // 整份外部文档在“当前文件”位置上展开, 其内部相对引用才能按自身目录解析
+                        $documentRoot = self::expandNode($document, $document, $ctx, $load, $state, $depth + 1);
+                    }
+                    $ctx->pop();
+                    if (!is_array($document)) {
+                        array_pop($state['stack']);
+                        $ctx->error('unable to parse $ref: ' . $ref);
+                        return array_merge($siblings, self::emptyStub());
+                    }
+                    self::remember($ctx, $realpath, $document);
                 }
                 self::rememberExpanded($ctx, $realpath, $documentRoot);
             }

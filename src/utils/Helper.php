@@ -330,7 +330,7 @@ class Helper
         $data = [];
         if (!empty($array) && is_array($array)){
             foreach ($array as $item){
-                $item[$field] = Lang::getLang($item[$field],$config);
+                $item[$field] = Lang::getLang($item[$field] ?? '',$config);
                 if (!empty($item['md'])){
                     $item['md'] = ParseMarkdown::getContent("",$item['md']);
                 }
@@ -338,6 +338,31 @@ class Helper
             }
         }
         return $data;
+    }
+
+    /**
+     * 递归移除应用配置里的明文密码,保留 hasPassword 标记
+     * @param array $apps
+     * @return array
+     */
+    public static function stripAppPasswords(array $apps): array
+    {
+        foreach ($apps as &$app) {
+            if (!is_array($app)) {
+                continue;
+            }
+            if (!empty($app['password'])) {
+                unset($app['password']);
+                $app['hasPassword'] = true;
+            }
+            foreach (['items', 'children', 'groups'] as $key) {
+                if (!empty($app[$key]) && is_array($app[$key])) {
+                    $app[$key] = static::stripAppPasswords($app[$key]);
+                }
+            }
+        }
+        unset($app);
+        return $apps;
     }
 
     public static function getAllApps(array $apps,$parentKey=""){

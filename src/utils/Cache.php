@@ -61,23 +61,49 @@ class Cache
      */
     public function getCacheKey(string $name): string
     {
-        // 清洗路径:反斜杠归一为 /,按段丢弃空段与含 .. 的段
-        // 保留子目录结构(如 share/apiShare_xxx),同时防止缓存键穿越缓存目录写入任意文件
+        // 清洗路径:反斜杠归一为 /,丢弃空段,段内 .. 替换为 _
+        // 哈希取清洗前的原始键,避免不同键清洗后碰撞到同一缓存文件
+        $original = str_replace('\\', '/', $name);
         $segments = [];
-        foreach (explode('/', str_replace('\\', '/', $name)) as $segment) {
-            if ($segment === '' || strpos($segment, '..') !== false) {
+        foreach (explode('/', $original) as $segment) {
+            if ($segment === '') {
                 continue;
             }
-            $segments[] = $segment;
+            $segments[] = str_replace('..', '_', $segment);
         }
         $name = implode('/', $segments);
-        $name = $name."_".hash($this->options['hash_type'], $name);
+        $name = $name."_".hash($this->options['hash_type'], $original);
 
         if ($this->options['prefix']) {
             $name = $this->options['prefix'] . DIRECTORY_SEPARATOR . $name;
         }
 
         return $this->options['path'] . $name . '.php';
+    }
+
+    /**
+     * 在跨进程文件锁内执行回调(用于先读后写的限流/会话索引)
+     * @param string $name 锁名
+     * @param callable $callback
+     * @return mixed
+     */
+    public function withLock(string $name, callable $callback)
+    {
+        $dir = rtrim($this->options['path'], '/\\');
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        $lock = @fopen($dir . '/' . $name . '.lock', 'c');
+        if ($lock === false) {
+            return $callback();
+        }
+        try {
+            flock($lock, LOCK_EX);
+            return $callback();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
     }
 
     /**
@@ -199,12 +225,8 @@ class Cache
 
         $dir = dirname($filename);
 
-        if (!is_dir($dir)) {
-            try {
-                mkdir($dir, 0755, true);
-            } catch (\Exception $e) {
-                // 创建失败
-            }
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+            return false;
         }
 
         $data = $this->serialize($value);

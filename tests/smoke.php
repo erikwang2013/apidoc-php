@@ -47,6 +47,22 @@ function check(string $name, bool $cond): void
     }
 }
 
+class SmokePrefixProvider
+{
+    use \erikwang2013\apidoc\providers\BaseService;
+
+    public static $config = [];
+
+    public static function getApidocConfig() { return self::$config; }
+    public static function databaseQuery($sql) { return []; }
+    public static function getRootPath() { return APIDOC_ROOT_PATH; }
+    public static function getRuntimePath() { return APIDOC_STORAGE_PATH; }
+    public static function setLang($locale) {}
+    public static function getLang($lang) { return $lang; }
+    public static function handleResponseJson($res) { return $res; }
+    public static function getTablePrefix() { return 'fw_'; }
+}
+
 // ---------- 1. treeToList: 每层 parent = 直接父级 ----------
 $tree = [['id' => 1, 'children' => [['id' => 2, 'children' => [['id' => 3]]]]]];
 $map = [];
@@ -75,6 +91,19 @@ check('缓存键保留子目录 share/', strpos($k1, '/share/apiShare_abc_') !==
 check('缓存键默认目录为 apidoc/', strpos($k1, APIDOC_STORAGE_PATH . '/apidoc/') === 0);
 $k2 = $cache->getCacheKey('../../etc/passwd');
 check('缓存键防路径穿越(无 .. 段)', strpos($k2, '..') === false);
+$keyA = $cache->getCacheKey('apis/apiDetail_v2_api_.._ClassA@methodA');
+$keyB = $cache->getCacheKey('apis/apiDetail_v2_other_.._ClassB@methodB');
+check('缓存键含 .. 不碰撞且无 ..', $keyA !== $keyB && strpos($keyA, '..') === false && strpos($keyB, '..') === false);
+$cache->set('apis/apiDetail_v2_api_.._ClassA@methodA', 'A');
+$cache->set('apis/apiDetail_v2_other_.._ClassB@methodB', 'B');
+check(
+    '缓存键含 .. 读写互不覆盖',
+    $cache->get('apis/apiDetail_v2_api_.._ClassA@methodA') === 'A'
+    && $cache->get('apis/apiDetail_v2_other_.._ClassB@methodB') === 'B'
+);
+$cache->delete('apis/apiDetail_v2_api_.._ClassA@methodA');
+$cache->delete('apis/apiDetail_v2_other_.._ClassB@methodB');
+check('cache withLock 回调返回值', $cache->withLock('smoke-lock', function () { return 42; }) === 42);
 
 // ---------- 3. 缓存读写回环 + 原子写 + 落盘位置 ----------
 $cache->set('share/apiShare_smoke', ['name' => 't', 'type' => 'api']);
@@ -195,6 +224,30 @@ $_SERVER['REQUEST_METHOD'] = 'POST';
 $_GET = [];
 check('request: POST 非法/空 body 的 param 仍是数组', (new Request())->param() === []);
 $_SERVER['REQUEST_METHOD'] = 'GET';
+
+// ---------- 7e. provider initConfig 保留 database.prefix / handleArrayParams 缺键 ----------
+ConfigProvider::set(['cache' => ['folder' => 'apidoc']]);
+SmokePrefixProvider::$config = ['apps' => [], 'database' => ['prefix' => 'biz_']];
+(new SmokePrefixProvider())->initConfig();
+check(
+    'provider initConfig 保留配置的 database.prefix',
+    Helper::getObjectFindByField(ConfigProvider::get(), 'database.prefix') === 'biz_'
+);
+ConfigProvider::set(['cache' => ['folder' => 'apidoc']]);
+$missingKeyWarnings = [];
+set_error_handler(function (int $severity, string $message) use (&$missingKeyWarnings): bool {
+    $missingKeyWarnings[] = $message;
+    return true;
+});
+try {
+    $parsedItems = Helper::handleArrayParams([['name' => 'code']], 'desc', ['lang_get_function' => null]);
+} finally {
+    restore_error_handler();
+}
+check(
+    'handleArrayParams 允许配置项缺少 desc',
+    ($parsedItems[0]['desc'] ?? null) === '' && $missingKeyWarnings === []
+);
 
 // ---------- 8. 模板条件求值器(无 eval) 端到端 ----------
 $pwn = sys_get_temp_dir() . '/apidoc-smoke-pwned';

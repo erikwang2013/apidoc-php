@@ -83,8 +83,6 @@ class ProtocolCatalog
         'mcp' => 'json-schema',
         'a2a' => 'json-schema',
         'odata' => 'edmx',
-        'hessian' => 'hessian',
-        'thrift' => 'thrift',
     ];
 
     /**

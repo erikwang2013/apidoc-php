@@ -383,6 +383,13 @@ check('thrift uses specialized relay', ProtocolCatalog::get('thrift')['defaultDr
 check('dubbo uses specialized relay', ProtocolCatalog::get('dubbo')['defaultDriver'] === 'dubbo' && ProtocolCatalog::get('dubbo')['defaultMode'] === 'relay-unary');
 check('grpc catalog stays specialized', ProtocolCatalog::get('grpc')['defaultDriver'] === 'grpc' && ProtocolCatalog::get('grpc')['defaultMode'] === 'relay-unary');
 check('hessian catalog stays specialized', ProtocolCatalog::get('hessian')['defaultDriver'] === 'hessian' && ProtocolCatalog::get('hessian')['defaultMode'] === 'relay-unary');
+check(
+    'thrift/hessian definition formats not advertised',
+    ProtocolCatalog::get('thrift')['defaultFormat'] === ''
+    && ProtocolCatalog::get('hessian')['defaultFormat'] === ''
+    && \erikwang2013\apidoc\protocol\ProtocolRegistry::detect('svc.thrift') === ''
+    && \erikwang2013\apidoc\protocol\ProtocolRegistry::adapter('thrift') === null
+);
 check('iso8583 catalog stays specialized', ProtocolCatalog::get('iso8583')['defaultDriver'] === 'iso8583' && ProtocolCatalog::get('iso8583')['defaultMode'] === 'relay-unary');
 check('coap catalog stays specialized', ProtocolCatalog::get('coap')['defaultDriver'] === 'coap' && ProtocolCatalog::get('coap')['defaultMode'] === 'relay-unary');
 check('modbus catalog uses modbus-tcp driver', ProtocolCatalog::get('modbus')['defaultDriver'] === 'modbus-tcp' && ProtocolCatalog::get('modbus-tcp')['defaultDriver'] === 'modbus-tcp');

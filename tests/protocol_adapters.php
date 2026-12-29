@@ -72,6 +72,16 @@ check('openapi external body valid', ($detail['definitions'][0]['validation']['o
 $detail = renderFixture(\Tests\Fixtures\Protocol\OpenApiFixture::class, 'ping');
 check('swagger 2.0 numeric version accepted', ($detail['definitions'][0]['validation']['ok'] ?? false) === true);
 check('swagger 2.0 response field', ($detail['definitions'][0]['messages'][1]['fields'][0]['name'] ?? '') === 'ok');
+$detail = renderFixture(\Tests\Fixtures\Protocol\OpenApiMixedRefFixture::class, 'getItems');
+$mixedRequest = $detail['definitions'][0]['messages'][0] ?? [];
+$mixedResponse = $detail['definitions'][0]['messages'][1] ?? [];
+check('openapi same external file resolve+expand request', ($mixedRequest['fields'][0]['name'] ?? '') === 'limit');
+check('openapi same external file resolve+expand response', ($mixedResponse['fields'][0]['name'] ?? '') === 'limit');
+check(
+    'openapi same external file resolve+expand valid',
+    ($detail['definitions'][0]['validation']['ok'] ?? false) === true
+    && ($detail['definitions'][0]['validation']['warnings'] ?? []) === []
+);
 
 // ---------- AsyncAPI ----------
 $detail = renderFixture(\Tests\Fixtures\Protocol\AsyncApiFixture::class, 'onTemp');

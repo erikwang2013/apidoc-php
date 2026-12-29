@@ -26,11 +26,13 @@
         "openapi"
     ],
     "require": {
-        "php": "^8.0"
+        "php": "^8.0",
+        "ext-mbstring": "*"
     },
     "suggest": {
         "ext-dom": "Required for WSDL/XSD/EDMX definition parsing",
-        "ext-curl": "Required for gRPC and HTTP relay in some drivers"
+        "ext-curl": "Required for gRPC and HTTP relay in some drivers",
+        "ext-iconv": "Required for UTF-8 sanitizing in some protocol debug drivers"
     },
     "archive": {
         "exclude": ["/site"]

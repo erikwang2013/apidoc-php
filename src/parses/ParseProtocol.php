@@ -421,7 +421,8 @@ class ParseProtocol
         if ($content !== null) {
             $adapter = ProtocolRegistry::adapter($format);
             if ($adapter === null) {
-                $ctx->unsupported('unsupported definition format: ' . $format);
+                $label = $format !== '' ? $format : strtolower((string)pathinfo($file, PATHINFO_EXTENSION));
+                $ctx->unsupported('unsupported definition format: ' . ($label !== '' ? $label : 'unknown'));
             } else {
                 try {
                     $parsed = $adapter->parse($ctx, $content);
