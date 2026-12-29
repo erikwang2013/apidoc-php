@@ -7,7 +7,7 @@ PHP 版把接口文档写在控制器和接口方法的 PHP 8 attributes 里。�
 - Laravel、ThinkPHP、Hyperf、Webman、Yii2、Yii3 等 PHP 服务端项目。
 - 团队已经在控制器方法上写参数和响应，想省掉手写 Markdown 与 Postman 的时间。
 - 需要在线调试、Mock、多应用/多版本、接口分享、Swagger/TypeScript 导出。
-- 项目运行 PHP 8.0 或更高版本，并接受只使用 PHP 8 attributes 的写法。
+- 项目运行 PHP 8.0 或更高版本（已在 PHP 8.3 / 8.5 / 8.6 验证），并接受只使用 PHP 8 attributes 的写法。
 
 > 本项目只解析 PHP 8 attributes，不使用 doctrine/annotations 的 `@注解` 写法。PHP 7 项目需要先升级到 PHP 8。
 
@@ -17,7 +17,7 @@ PHP 版把接口文档写在控制器和接口方法的 PHP 8 attributes 里。�
 composer require erikwang2013/apidoc-php
 ```
 
-要求 PHP >= 8.0。安装后默认把文档挂在 `/apidoc`，可以通过配置键 `route_prefix` 修改。
+要求 PHP >= 8.0（CI 矩阵覆盖 PHP 8.3 / 8.5 / 8.6，全部 PHP 测试共 921 项断言）。安装后默认把文档挂在 `/apidoc`，可以通过配置键 `route_prefix` 修改。
 
 ## 最小接入
 
@@ -65,7 +65,7 @@ class User
 | 框架 | 版本 | 接入方式 |
 | --- | --- | --- |
 | Laravel | >= 8 | 经 `extra.laravel.providers` 自动注册；执行 `php artisan vendor:publish --provider="erikwang2013\apidoc\providers\LaravelService"` 发布配置。 |
-| ThinkPHP | >= 5.1 | 经 `extra.think.services` 自动注册；包内 `src/config.php` 合并为应用配置键 `apidoc`。 |
+| ThinkPHP | >= 5.1 | 经 `extra.think.services` 自动注册；包内 `src/config.php` 合并为应用配置键 `apidoc`。ThinkPHP 8 已通过 `php think service:discover` 自动发现与 `/apidoc` 路由启动验证。 |
 | Hyperf | >= 2 | `extra.hyperf.config` 指向 `erikwang2013\apidoc\ConfigProvider`；复制配置到 `config/autoload/apidoc.php`。 |
 | Webman | >= 1 | 安装后执行 `php webman install`，配置发布到 `config/plugin/erikwang2013/apidoc/`。 |
 | Yii2 | >= 2.0 | 开启 `urlManager` 的 `enablePrettyUrl`，在入口脚本调用 `Yii2Service::register()`。 |

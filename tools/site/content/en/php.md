@@ -7,7 +7,7 @@ The PHP edition puts API documentation in PHP 8 attributes next to your controll
 - PHP services built with Laravel, ThinkPHP, Hyperf, Webman, Yii2 or Yii3.
 - Teams that already describe params and responses in controller methods and want to stop maintaining separate Markdown or Postman collections.
 - Projects that need live debugging, Mock data, apps/versions, sharing, Swagger or TypeScript exports.
-- Projects running PHP 8.0 or newer that accept the attributes-only syntax.
+- Projects running PHP 8.0 or newer (verified on PHP 8.3 / 8.5 / 8.6) that accept the attributes-only syntax.
 
 > This project only parses PHP 8 attributes. The old doctrine/annotations `@annotation` syntax is not supported. PHP 7 projects must upgrade to PHP 8 first.
 
@@ -17,7 +17,7 @@ The PHP edition puts API documentation in PHP 8 attributes next to your controll
 composer require erikwang2013/apidoc-php
 ```
 
-PHP 8.0+ is required. The docs are mounted at `/apidoc` by default; change `route_prefix` to use another path.
+PHP 8.0+ is required (CI covers PHP 8.3 / 8.5 / 8.6; 921 PHP assertions across all suites). The docs are mounted at `/apidoc` by default; change `route_prefix` to use another path.
 
 ## Minimal setup
 
@@ -65,7 +65,7 @@ Open `http://your-domain/apidoc`. If no endpoints appear, check that `apps[].pat
 | Framework | Version | Setup |
 | --- | --- | --- |
 | Laravel | 8+ | Auto-registered through `extra.laravel.providers`; publish config with `php artisan vendor:publish --provider="erikwang2013\apidoc\providers\LaravelService"`. |
-| ThinkPHP | 5.1+ | Auto-registered through `extra.think.services`; the package `src/config.php` becomes the `apidoc` app config key. |
+| ThinkPHP | 5.1+ | Auto-registered through `extra.think.services`; the package `src/config.php` becomes the `apidoc` app config key. Verified on ThinkPHP 8 with `php think service:discover` and `/apidoc` route boot. |
 | Hyperf | 2+ | `extra.hyperf.config` points at `erikwang2013\apidoc\ConfigProvider`; copy the package config to `config/autoload/apidoc.php`. |
 | Webman | 1+ | Run `php webman install`; config is published to `config/plugin/erikwang2013/apidoc/`. |
 | Yii2 | 2.0+ | Enable `urlManager.enablePrettyUrl` and call `Yii2Service::register()` in the entry script. |

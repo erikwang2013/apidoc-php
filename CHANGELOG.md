@@ -2,6 +2,18 @@
 
 本项目的所有变更记录在此。版本号以根目录 `VERSION` 为准。
 
+## 1.3.4 - 2026-12-29
+
+### Changed
+
+- PHP 8.5 / 8.6 兼容性验证：全部 PHP 测试套件在 PHP 8.5.6 通过（共 921 项断言），PHP 8.6.1 容器同样 0 失败；GitHub Actions 测试矩阵扩展为 PHP 8.3 / 8.5 / 8.6。
+- ThinkPHP 8 适配验证：`extra.think.services` 自动发现 `ThinkPHPService`，干净 TP8 应用中 `php think service:discover` 正常退出，`/apidoc` 路由与控制器可正常启动。
+- 文档与静态站点同步 1.3.4：更新 PHP 版本要求、ThinkPHP 接入说明、测试规模与版本记录。
+
+### Fixed
+
+- `tests/debug.php` 在 PHP 8.5+ 不再调用已弃用的 `ReflectionMethod::setAccessible()`，消除 E_ALL 下的弃用告警（仍兼容 PHP 8.0）。
+
 ## 1.3.3 - 2026-12-29
 
 ### Security

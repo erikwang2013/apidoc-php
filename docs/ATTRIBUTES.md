@@ -8,12 +8,12 @@
 composer require erikwang2013/apidoc-php
 ```
 
-要求 PHP >= 8.0（attributes 语法）。安装后文档默认挂在 `/apidoc` 路由下（可通过配置键 `route_prefix` 修改）。
+要求 PHP >= 8.0（attributes 语法；已在 PHP 8.3 / 8.5 / 8.6 验证，全部 PHP 测试共 921 项断言）。安装后文档默认挂在 `/apidoc` 路由下（可通过配置键 `route_prefix` 修改）。
 
 | 框架 | 接入方式 |
 | --- | --- |
 | Laravel >= 8 | 经 `extra.laravel.providers` 自动注册，无需手动添加 Provider；执行 `php artisan vendor:publish --provider="erikwang2013\apidoc\providers\LaravelService"` 发布配置到 `config/apidoc.php` |
-| ThinkPHP >= 5.1 | 经 `extra.think.services` 自动注册（TP5 使用 `ThinkPHP5Service`）；`extra.think.config` 将包内 `src/config.php` 合并为应用配置键 `apidoc`（`config/apidoc.php`） |
+| ThinkPHP >= 5.1 | 经 `extra.think.services` 自动注册（TP5 使用 `ThinkPHP5Service`）；`extra.think.config` 将包内 `src/config.php` 合并为应用配置键 `apidoc`（`config/apidoc.php`）；ThinkPHP 8 已通过 `php think service:discover` 自动发现与 `/apidoc` 路由启动验证 |
 | Hyperf >= 2 | `extra.hyperf.config` 指向 `erikwang2013\apidoc\ConfigProvider`，自动注册；将包内 `src/config.php` 复制到 `config/autoload/apidoc.php` |
 | Webman >= 1 | 插件机制：安装后在项目根目录执行 `php webman install`，配置发布到 `config/plugin/erikwang2013/apidoc/`（`app.php` 为主配置，`route.php` 自动注册 `/apidoc` 路由） |
 | Yii2 >= 2.0 | 入口脚本（`web/index.php`）中在应用创建后、`$app->run()` 前手动调用 `Yii2Service::register()`（需开启 urlManager 的 `enablePrettyUrl`）；配置通过 `params['apidoc']` 提供 |

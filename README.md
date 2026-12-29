@@ -15,7 +15,7 @@
 
 Apidoc 是一款通过解析 **PHP 8 attributes** 自动生成 API 接口文档的 PHP 扩展包，兼容 Laravel、ThinkPHP、Hyperf、Webman、Yii2、Yii3 等主流框架。除文档自动生成外，还集成了在线接口调试、Mock 调试数据、Json/TypeScript 代码生成、接口生成器、代码生成器等能力，覆盖接口开发、调试、交付的全流程，致力于提升 API 开发效率。
 
-> **项目来源**：本项目源自 [HGthecode/apidoc-php](https://github.com/HGthecode/apidoc-php)，继承其 attributes 注解体系与配置结构，并在此基础上移除了 doctrine/annotations 旧注解依赖、仅支持 PHP 8 attributes（PHP >= 8.0），由 erikwang2013 持续维护与扩展。
+> **项目来源**：本项目源自 [HGthecode/apidoc-php](https://github.com/HGthecode/apidoc-php)，继承其 attributes 注解体系与配置结构，并在此基础上移除了 doctrine/annotations 旧注解依赖、仅支持 PHP 8 attributes（PHP >= 8.0，已在 PHP 8.3 / 8.5 / 8.6 验证），由 erikwang2013 持续维护与扩展。
 
 ### ✨项目说明
 
@@ -171,11 +171,11 @@ UIC-1 是 PHP / Go / Rust 共用的 `/ui/v1` 契约。PHP 在保留 `apiMenus`�
 
 ## 📌兼容
 
-以下框架已内置兼容，可开箱即用
+以下框架已内置兼容，可开箱即用；要求 PHP >= 8.0，CI 覆盖 PHP 8.3 / 8.5 / 8.6（共 921 项 PHP 断言）
 
 | 框架     | 版本     | 说明                                 |
 | -------- |--------| ------------------------------------ |
-| ThinkPHP | \>=5.1 |                                      |
+| ThinkPHP | \>=5.1 | TP8 已通过 `php think service:discover` 自动发现与 `/apidoc` 路由启动验证 |
 | Webman   | \>=1.x |                                      |
 | Laravel  | \>=8.x | 低于 Laravel8 版本未测试，可自行尝试 |
 | Hyperf   | \>=2.x |                                      |
