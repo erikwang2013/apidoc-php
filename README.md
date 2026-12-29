@@ -148,7 +148,8 @@ UIC-1 是 PHP / Go / Rust 共用的 `/ui/v1` 契约。PHP 在保留 `apiMenus`�
 
 - 读接口：`capabilities` / `config` / `menus` / `detail` / `docMenus` / `docDetail` / `verifyAuth`。
 - 调试：`debugSend` / `debugStart` / `debugPoll` / `debugStop`；中继列表按 `DebugRegistry` 的实际可用驱动声明。
-- 管理：分享记录 CRUD、缓存清理/预热、生成器、代码模板与 `exportAllData`。
+- 管理：分享记录 CRUD、缓存清理/预热、生成器、代码模板与 `exportAllData`；管理接口需要 `auth.enable=true` 并使用全局 token,关闭全局鉴权时默认返回 401。
+- 密码脱敏：`menus`、`config`、生成器与导出响应不返回应用密码明文(只保留 `hasPassword`);全局鉴权关闭时匿名 `allApiMenus` 不返回受密码保护的应用。
 - 分享动作能力为 `actions:false`：统一界面不执行任意 PHP callable，legacy `handleApiShareAction` 保留给旧接口。
 - 声明式生成器 `/ui/v1/generator` 只读取 `ui_generator` 配置并在内存中渲染，不执行 middleware、不写文件、不建表；legacy `/generator` 保留原有副作用行为。
 - `capabilities` 会报告 `share`、`cache.mode`、`generator.sideEffects:false` 与 `exports` 列表，UI 据此隐藏或解释不可用入口。

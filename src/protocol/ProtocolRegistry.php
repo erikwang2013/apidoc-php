@@ -13,7 +13,6 @@ class ProtocolRegistry
      */
     protected static $extensions = [
         'proto' => 'proto',
-        'thrift' => 'thrift',
         'graphql' => 'graphql',
         'gql' => 'graphql',
         'wsdl' => 'wsdl',

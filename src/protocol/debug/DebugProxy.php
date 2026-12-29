@@ -113,22 +113,32 @@ class DebugProxy
             return $request;
         }
         $rateKeyHash = hash('sha256', $rateKey);
-        $sessionIds = $this->liveSessionIds($rateKeyHash);
         $maxSessions = (int)($debugConfig['max_sessions'] ?? 4);
-        if ($maxSessions > 0 && count($sessionIds) >= $maxSessions) {
+        $channel = is_array($detail['channel'] ?? null) ? $detail['channel'] : [];
+        $sessionId = '';
+        $limitHit = false;
+        (new Cache())->withLock('debug-sessions', function () use (&$sessionId, &$limitHit, $rateKeyHash, $maxSessions, $appKey, $apiKey, $driverName, $request, $channel): void {
+            $sessionIds = $this->liveSessionIds($rateKeyHash);
+            if ($maxSessions > 0 && count($sessionIds) >= $maxSessions) {
+                $limitHit = true;
+                return;
+            }
+            $sessionId = DebugSession::create([
+                'appKey' => $appKey,
+                'apiKey' => $apiKey,
+                'rateKeyHash' => $rateKeyHash,
+                'driver' => $driverName,
+                'target' => $request['target'],
+                'guard' => $request['guard'],
+                'fields' => $request['input'],
+                'channel' => $channel,
+            ]);
+            $sessionIds[] = $sessionId;
+            (new Cache())->set($this->sessionIndexKey($rateKeyHash), $sessionIds);
+        });
+        if ($limitHit) {
             return ['ok' => false, 'error' => 'max sessions exceeded'];
         }
-        $channel = is_array($detail['channel'] ?? null) ? $detail['channel'] : [];
-        $sessionId = DebugSession::create([
-            'appKey' => $appKey,
-            'apiKey' => $apiKey,
-            'rateKeyHash' => $rateKeyHash,
-            'driver' => $driverName,
-            'target' => $request['target'],
-            'guard' => $request['guard'],
-            'fields' => $request['input'],
-            'channel' => $channel,
-        ]);
         $context = $this->driverContext($request);
         $context['sessionId'] = $sessionId;
         $context['channel'] = $channel;
@@ -139,10 +149,9 @@ class DebugProxy
         }
         if (!is_array($result) || ($result['ok'] ?? false) !== true) {
             DebugSession::delete($sessionId);
+            $this->releaseSession($rateKeyHash, $sessionId);
             return is_array($result) ? $result : ['ok' => false, 'error' => 'driver returned invalid result'];
         }
-        $sessionIds[] = $sessionId;
-        (new Cache())->set($this->sessionIndexKey($rateKeyHash), $sessionIds);
         return ['ok' => true, 'sessionId' => $sessionId];
     }
 
@@ -350,22 +359,24 @@ class DebugProxy
     protected function releaseSession(string $rateKeyHash, string $sessionId): void
     {
         $key = $this->sessionIndexKey($rateKeyHash);
-        $cache = new Cache();
-        $ids = $cache->get($key, []);
-        if (!is_array($ids)) {
-            return;
-        }
-        $remaining = [];
-        foreach ($ids as $id) {
-            if ($id !== $sessionId) {
-                $remaining[] = $id;
+        (new Cache())->withLock('debug-sessions', function () use ($key, $sessionId): void {
+            $cache = new Cache();
+            $ids = $cache->get($key, []);
+            if (!is_array($ids)) {
+                return;
             }
-        }
-        if ($remaining === []) {
-            $cache->delete($key);
-        } else {
-            $cache->set($key, $remaining);
-        }
+            $remaining = [];
+            foreach ($ids as $id) {
+                if ($id !== $sessionId) {
+                    $remaining[] = $id;
+                }
+            }
+            if ($remaining === []) {
+                $cache->delete($key);
+            } else {
+                $cache->set($key, $remaining);
+            }
+        });
     }
 
     protected function sessionIndexKey(string $rateKeyHash): string

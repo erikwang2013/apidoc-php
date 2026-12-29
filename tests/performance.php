@@ -8,6 +8,7 @@ declare(strict_types = 1);
  * 运行: php tests/performance.php
  */
 
+use erikwang2013\apidoc\Auth;
 use erikwang2013\apidoc\Controller;
 use erikwang2013\apidoc\parses\ParseApiDetail;
 use erikwang2013\apidoc\utils\ConfigProvider;
@@ -134,10 +135,15 @@ $check('getMdDetail', measure(function () {
     (new Controller())->getMdDetail();
 }));
 
-configure(['appKey' => 'api', 'pageIndex' => 1, 'lang' => '']);
+$perfAuth = ['enable' => true, 'password' => 'perf-password', 'secret_key' => 'perf-secret-key', 'expire' => 3600];
+$originalAuth = $config['auth'];
+$config['auth'] = $perfAuth;
+$perfToken = (new Auth($config))->createToken('perf-password');
+configure(['token' => $perfToken, 'pageIndex' => 1, 'lang' => '']);
 $check('getApiShareList', measure(function () {
     (new Controller())->getApiShareList();
 }));
+$config['auth'] = $originalAuth;
 
 // ---------- 协议定义解析/渲染(不走详情缓存) ----------
 $cases = [

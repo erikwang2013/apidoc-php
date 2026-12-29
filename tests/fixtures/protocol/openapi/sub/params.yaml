@@ -1,0 +1,8 @@
+Limit:
+  name: limit
+  in: query
+  schema: {type: integer}
+LimitResponse:
+  type: object
+  properties:
+    limit: {type: integer}

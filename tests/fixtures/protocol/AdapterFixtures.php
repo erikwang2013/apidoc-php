@@ -23,6 +23,14 @@ class OpenApiFixture
     public function ping() {}
 }
 
+#[Protocol('rest')]
+class OpenApiMixedRefFixture
+{
+    #[Definition(file: 'tests/fixtures/protocol/openapi/mixed.yaml', operation: 'getItems')]
+    #[Title('Mixed refs')]
+    public function getItems() {}
+}
+
 #[Protocol('mqtt')]
 class AsyncApiFixture
 {

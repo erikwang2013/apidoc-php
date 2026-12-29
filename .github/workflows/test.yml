@@ -1,0 +1,38 @@
+name: test
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: dom, curl, mbstring
+          coverage: none
+      - name: PHP test suites
+        run: |
+          php tests/smoke.php
+          php tests/protocol.php
+          php tests/protocol_adapters.php
+          php tests/ui_contract.php
+          php tests/debug.php
+          php tests/performance.php
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Contract fixtures check
+        run: node contract/check.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Site build contract tests
+        working-directory: tools/site
+        run: |
+          python3 -m pip install markdown pygments
+          python3 -m unittest test_build -v

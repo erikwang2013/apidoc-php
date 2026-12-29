@@ -346,6 +346,20 @@ check('UIC array path rejected without TypeError', $badPathError === 'erikwang20
 $badMd = (new Controller())->uiDocDetail();
 check('UIC array doc path rejected without TypeError', ($badMd['code'] ?? null) === 4006
     && ($badMd['message'] ?? '') === '缺少必要参数path');
+ui_contract_config([
+    'token' => $adminToken,
+    'appKey' => 'default',
+    'path' => 'Tests\\Fixtures\\Ui\\UsersController@helperMethodNoAnnotations',
+], $fixtureAppPath, ['cache' => ['enable' => false]]);
+$unannotatedStatus = 0;
+try {
+    (new Controller())->uiDetail();
+} catch (HttpException $e) {
+    $unannotatedStatus = $e->getStatusCode();
+} catch (\Throwable $e) {
+    $unannotatedStatus = -1;
+}
+check('UIC detail on unannotated method returns 412', $unannotatedStatus === 412);
 ConfigProvider::set([
     'title' => 'Demo',
     'apps' => [['key' => 'default', 'title' => 'Default', 'path' => $fixtureAppPath]],
@@ -478,6 +492,18 @@ check(
     && strpos((string)json_encode($publicShareExport), 'APPSECRET-XYZ') === false
     && !array_has_key_recursive($publicShareExport['data']['apiData'] ?? [], 'password')
 );
+ui_contract_config(['shareKey' => 'share-all-public', 'appKey' => 'default'], $fixtureAppPath, [
+    'apps' => [$protectedApp],
+    'cache' => ['enable' => false],
+]);
+$publicShareMenus = (new Controller())->uiMenus();
+check(
+    'C1 share menus strip app password',
+    ($publicShareMenus['code'] ?? null) === 0
+    && ($publicShareMenus['data']['app']['hasPassword'] ?? null) === true
+    && strpos((string)json_encode($publicShareMenus), 'APPSECRET-XYZ') === false
+    && !array_has_key_recursive($publicShareMenus['data']['app'] ?? [], 'password')
+);
 
 // C1 (legacy path): getAllApiMenus uses the same export tree
 ui_contract_config(['token' => $adminToken], $fixtureAppPath, [
@@ -534,6 +560,44 @@ ui_contract_config(['token' => $adminToken, 'appKey' => 'default', 'pageIndex' =
 $adminShareList = (new Controller())->uiGetApiShareList();
 check('C2 global token still manages shares', ($adminShareList['code'] ?? null) === 0);
 
+// Management routes fail closed when global auth is disabled.
+$authOffExtra = [
+    'apps' => [$protectedApp],
+    'auth' => ['enable' => false, 'secret_key' => 's', 'expire' => 3600],
+    'cache' => ['enable' => false],
+];
+$authOffCases = [
+    'uiAddApiShare' => ['name' => 'evil', 'type' => 'all'],
+    'uiGetApiShareList' => ['pageIndex' => 1],
+    'uiGetApiShareDetail' => ['key' => 'share-test-1'],
+    'uiDeleteApiShare' => ['key' => 'share-test-1'],
+    'uiCacheClear' => [],
+    'uiCacheWarm' => [],
+    'uiGenerator' => [],
+    'createGenerator' => [],
+    'handleApiShareAction' => ['key' => 'share-test-1', 'index' => 0],
+    'getApiShareList' => ['pageIndex' => 1],
+    'cancelAllCache' => [],
+    'createAllCache' => [],
+];
+$authOffStatuses = [];
+foreach ($authOffCases as $method => $params) {
+    ui_contract_config($params, $fixtureAppPath, $authOffExtra);
+    try {
+        (new Controller())->{$method}();
+        $authOffStatuses[$method] = 0;
+    } catch (HttpException $e) {
+        $authOffStatuses[$method] = $e->getStatusCode();
+    } catch (\Throwable $e) {
+        $authOffStatuses[$method] = -1;
+    }
+}
+check(
+    'management routes reject anonymous calls when auth is disabled',
+    count($authOffStatuses) === count($authOffCases)
+    && array_unique(array_values($authOffStatuses)) === [401]
+);
+
 // I2: with global auth off, anonymous all-apps export serves unprotected apps only
 $mixedApps = [
     ['key' => 'default', 'title' => 'Default', 'path' => $fixtureAppPath],
@@ -550,6 +614,15 @@ check(
     'I2 anonymous export omits protected apps',
     array_column($mixedAnonExport['data']['apiData'] ?? [], 'appKey') === ['default']
     && strpos((string)json_encode($mixedAnonExport), 'APPSECRET-XYZ') === false
+);
+ui_contract_config([], $fixtureAppPath, $mixedExtra);
+$mixedAnonAllMenus = (new Controller())->getAllApiMenus();
+$mixedAnonAllJson = (string)json_encode($mixedAnonAllMenus);
+check(
+    'I2 legacy allApiMenus omits protected apps',
+    strpos($mixedAnonAllJson, '"appKey":"default"') !== false
+    && strpos($mixedAnonAllJson, '"appKey":"secure"') === false
+    && strpos($mixedAnonAllJson, 'APPSECRET-XYZ') === false
 );
 
 // A protected app stays exportable with its own app token
@@ -936,10 +1009,13 @@ ui_contract_config([
 $legacyGenerated = (new Controller())->createGenerator();
 $legacyGeneratedContent = is_file($generatedLegacyFile) ? (string)file_get_contents($generatedLegacyFile) : '';
 check(
-    'P2b legacy generator still writes files',
+    'P2b legacy generator still writes files and hides app password',
     ($legacyGenerated['data']['form']['name'] ?? '') === 'legacy'
     && strpos($legacyGeneratedContent, 'class Legacy') !== false
     && strpos($legacyGeneratedContent, '// legacy') !== false
+    && ($legacyGenerated['data']['app'][0]['hasPassword'] ?? null) === true
+    && strpos((string)json_encode($legacyGenerated), 'APPSECRET-XYZ') === false
+    && !array_has_key_recursive($legacyGenerated['data']['app'] ?? [], 'password')
 );
 @unlink($generatedLegacyFile);
 @rmdir(__DIR__ . '/fixtures/generated');

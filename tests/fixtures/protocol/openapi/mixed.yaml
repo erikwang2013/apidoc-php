@@ -1,0 +1,13 @@
+openapi: 3.0.3
+info: {title: Mixed, version: "1"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      parameters:
+        - $ref: './sub/params.yaml#/Limit'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {$ref: './sub/params.yaml#/LimitResponse'}

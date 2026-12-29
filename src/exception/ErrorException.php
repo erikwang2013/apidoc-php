@@ -15,6 +15,7 @@ class ErrorException extends HttpException
         'password not found' => ['status'=>402,'code' => 4002, 'msg' => '密码不可为空'],
         'token error'        => ['status'=>401,'code' => 4001, 'msg' => '不合法的Token'],
         'token not found'    => ['status'=>401,'code' => 4001, 'msg' => '不存在Token'],
+        'management auth required' => ['status'=>401,'code' => 4001, 'msg' => '管理功能需要开启全局鉴权'],
         'appkey not found'     => ['status'=>412,'code' => 4005, 'msg' => '缺少必要参数appKey'],
         'mdPath not found'     => ['status'=>412,'code' => 4006, 'msg' => '缺少必要参数path'],
         'appKey error'         => ['status'=>412,'code' => 4007, 'msg' => '不存在 key为${appKey}的apps配置'],

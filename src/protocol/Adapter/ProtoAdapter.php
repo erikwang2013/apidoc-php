@@ -451,24 +451,6 @@ class ProtoAdapter implements AdapterInterface
         $type = (string)$field['type'];
         $typeName = (string)($field['typeName'] ?? '');
         $repeated = !empty($field['repeated']);
-        if (!empty($field['map'])) {
-            $children = [];
-            foreach ($field['children'] as $child) {
-                $child['type'] = $this->typeFor((string)($child['typeName'] ?? ''));
-                $childName = (string)($child['typeName'] ?? '');
-                $message = $this->findMessage($childName, $symbols);
-                $enum = $this->findEnum($childName, $symbols);
-                if ($message !== null) {
-                    $child['children'] = $this->messageForType($childName, $symbols, $ctx, $visited);
-                } elseif ($enum !== null) {
-                    $child['type'] = 'string';
-                    $child['enum'] = $enum;
-                }
-                $children[] = $child;
-            }
-            $result['children'] = $children;
-            return $result;
-        }
         if ($typeName !== '') {
             $message = $this->findMessage($typeName, $symbols);
             if ($message !== null) {

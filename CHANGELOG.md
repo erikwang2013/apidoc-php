@@ -2,6 +2,30 @@
 
 本项目的所有变更记录在此。版本号以根目录 `VERSION` 为准。
 
+## 1.3.3 - 2026-12-29
+
+### Security
+
+- 管理接口改为 fail closed：全局鉴权关闭时，分享 CRUD、缓存清理/预热、生成器等管理路由统一返回 401，不再对匿名开放；`uiExportAllData` 的 owner-key 导出保留分享 token 流程。
+- `apiMenus` / `uiMenus` 与 legacy 生成器响应移除应用密码明文，仅保留 `hasPassword` 标记；全局鉴权关闭时匿名 `allApiMenus` 不再返回受密码保护的应用菜单。
+- `allApiMenus` 与 `uiExportAllData` 保持一致：全局鉴权关闭时过滤受保护应用。
+
+### Fixed
+
+- `getApiDetail` 在类内方法无 apidoc 注解时不再把 `false` 当数组使用，返回 412 `apiKey not found`。
+- `RefResolver` 修复同一外部定义文件先 `resolve()` 后 `expand()` 被误判为循环引用、导致 schema 变空的问题。
+- `BaseService::initConfig()` 不再用框架表前缀覆盖显式配置的 `database.prefix`。
+- `Cache::getCacheKey()` 使用原始键名计算哈希，含 `..` 的键不再碰撞；`Cache::set()` 修复并发首次建目录时的 `mkdir` 竞态警告。
+- 调试流式会话索引写入/释放加锁，修复并发 `debugStart` 下 `max_sessions` 可被绕过、会话索引丢失的问题。
+- `Helper::handleArrayParams()` 允许配置项省略 `desc`/`title`，不再产生未定义下标警告。
+- 移除没有适配器的 thrift/hessian 定义格式声明与 `ProtoAdapter` 死代码；未支持格式的错误信息仍保留文件扩展名。
+
+### Changed
+
+- `composer.json` 声明 `ext-mbstring`，并建议 `ext-iconv`。
+- 新增 GitHub Actions 测试工作流，运行全部 PHP 测试、契约检查与站点构建测试。
+- 文档与静态站点同步 1.3.3：说明管理端鉴权要求与密码脱敏行为。
+
 ## 1.3.2 - 2026-12-29
 
 ### Fixed

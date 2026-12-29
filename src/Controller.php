@@ -70,12 +70,12 @@ class Controller
     /**
      * UIC-1 管理端鉴权:只认全局 token,不接受应用密码 token。
      * Auth::checkAuth 只要请求带 appKey 就会去校验应用密码,所以这里必须去掉 appKey。
-     * 全局鉴权关闭时管理端保持开放,与 Go/Rust 的 requireAdmin 一致。
+     * 全局鉴权关闭时没有可信凭证可比对,管理端默认拒绝(fail closed)。
      */
     protected function requireAdmin(): void
     {
         if (empty($this->config['auth']['enable'])) {
-            return;
+            throw new ErrorException('management auth required');
         }
         $params = $this->requestParams;
         unset($params['appKey']);
@@ -192,7 +192,7 @@ class Controller
         $appKey = $params['appKey'];
         $shareData = $this->checkAuth();
         $currentAppConfig = Helper::getCurrentAppConfig($appKey);
-        $currentApp = $currentAppConfig['appConfig'];
+        $currentApp = Helper::stripAppPasswords([$currentAppConfig['appConfig']])[0] ?? [];
         $apiData = $this->getApiMenusByAppKey($appKey);
         $groups = !empty($currentApp['groups']) ? $currentApp['groups'] : [];
         if (!empty($params['shareKey']) && $shareData['type'] == 'api') {
@@ -237,20 +237,27 @@ class Controller
         $config = $this->config;
         $params = $this->requestParams;
         $cache = null;
+        $data = null;
         // v2: v1 缓存里可能存过应用密码明文,换 key 强制失效
         $cacheKey = Helper::getCacheKey('allApiMenus_v2', 'all', $this->lang);
         if (!empty($config['cache']) && $config['cache']['enable']) {
             $cache = new Cache();
             $cacheData = $cache->get($cacheKey);
-            if ($cacheData !== null && empty($params['reload'])) {
-                return Helper::showJson(0, "", $cacheData);
+            if (is_array($cacheData) && empty($params['reload'])) {
+                $data = $cacheData;
             }
         }
-        // true: 移除应用密码,导出数据里绝不能出现明文密码
-        $configApps = Helper::handleAppsConfig($config['apps'], true, $config);
-        $data = ApiShare::getAppShareApis($config, $configApps, "", [], false);
-        if ($cache !== null) {
-            $cache->set($cacheKey, $data);
+        if ($data === null) {
+            // true: 移除应用密码,导出数据里绝不能出现明文密码
+            $configApps = Helper::handleAppsConfig($config['apps'], true, $config);
+            $data = ApiShare::getAppShareApis($config, $configApps, "", [], false);
+            if ($cache !== null) {
+                $cache->set($cacheKey, $data);
+            }
+        }
+        if (empty($config['auth']['enable'])) {
+            // 全局鉴权关闭时匿名请求:受密码保护的应用菜单不能返回
+            $data = $this->stripProtectedApps($data);
         }
         return Helper::showJson(0, "", $data);
     }
@@ -280,11 +287,17 @@ class Controller
             } else {
                 // 生成数据并缓存
                 $res = (new ParseApiDetail($config))->renderApiDetail($appKey, $apiKey);
-                (new Cache())->set($cacheKey, $res);
+                if (is_array($res)) {
+                    (new Cache())->set($cacheKey, $res);
+                }
             }
         } else {
             // 生成数据
             $res = (new ParseApiDetail($config))->renderApiDetail($appKey, $apiKey);
+        }
+        if (!is_array($res)) {
+            // 类在 app 范围内但方法没有可用注解时 renderApiDetail 返回 false
+            throw new ErrorException('apiKey not found');
         }
         // 指纹只用于缓存校验,不向前端泄漏服务器路径
         unset($res['_definitionFingerprints']);
@@ -899,11 +912,13 @@ class Controller
         $config = $this->config;
         $globalAuth = !empty($config['auth']['enable']);
         if (!empty($params['key'])) {
-            // key 是属主导出(range 选择);只认全局 token,应用密码 token 不能读其他分享
-            $this->requireAdmin();
+            // key 是属主导出(range 选择);全局鉴权开启时只认全局 token,应用密码 token 不能读其他分享
+            if ($globalAuth) {
+                $this->requireAdmin();
+            }
             $shareData = (new ApiShare())->getShareDetailByKey((string)$params['key']);
             if (!$globalAuth && !empty($shareData['password'])) {
-                // 全局鉴权关闭时管理端是开放的,带密码的分享仍须分享 token
+                // 全局鉴权关闭时不校验全局 token,带密码的分享仍须分享 token
                 $token = (string)($params['token'] ?? '');
                 if ($token === '' || !(new Auth($config))->checkToken($token, (string)$shareData['password'])) {
                     throw new ErrorException('token error');

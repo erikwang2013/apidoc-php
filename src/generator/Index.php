@@ -56,8 +56,8 @@ class Index
         $appKey = isset($form['appKey']) && is_scalar($form['appKey']) ? (string)$form['appKey'] : '';
         $params['form'] = $form;
         $currentAppConfig = Helper::getCurrentAppConfig($appKey);
-        $currentApps = $currentAppConfig['apps'];
-        $currentApp  = $currentAppConfig['appConfig'];
+        // 生成器响应/模板参数里不能带应用密码明文
+        $currentApps = Helper::stripAppPasswords($currentAppConfig['apps']);
 
         $checkParams = $this->checkFilesAndHandleParams($generatorItem,$params,$currentApps);
         $tplParams = $checkParams['tplParams'];

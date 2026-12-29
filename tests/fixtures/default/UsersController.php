@@ -25,4 +25,9 @@ class UsersController
     public function listUsers(): void
     {
     }
+
+    /** Public method without apidoc annotations: must not appear in menus or details. */
+    public function helperMethodNoAnnotations(): void
+    {
+    }
 }

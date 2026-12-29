@@ -164,7 +164,7 @@ trait BaseService
         };
         $table_prefix = self::getTablePrefix();
         if (!empty($config['database'])){
-            if (empty($config['prefix'])){
+            if (empty($config['database']['prefix'])){
                 $config['database']['prefix'] = $table_prefix;
             }
         }else{
