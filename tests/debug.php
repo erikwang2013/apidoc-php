@@ -824,14 +824,16 @@ check('xmpp rejects tcp alias like Rust', (function () use ($xmpp, $xmppCtx) {
     return ($res['ok'] ?? true) === false && strpos((string)($res['error'] ?? ''), 'xmpp://') !== false;
 })());
 $tlsMethod = new ReflectionMethod(XmppDriver::class, 'tlsCryptoMethod');
-$tlsMethod->setAccessible(true);
+$nextStanza = new ReflectionMethod(XmppDriver::class, 'nextStanza');
+$parseXml = new ReflectionMethod(XmppDriver::class, 'parseXml');
+if (PHP_VERSION_ID < 80100) {
+    $tlsMethod->setAccessible(true);
+    $nextStanza->setAccessible(true);
+    $parseXml->setAccessible(true);
+}
 $tlsBits = (int)$tlsMethod->invoke(null);
 check('xmpp TLS floor is exactly TLS 1.2+', $tlsBits === (STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT));
 $xmppPrefix = new XmppDriver();
-$nextStanza = new ReflectionMethod(XmppDriver::class, 'nextStanza');
-$nextStanza->setAccessible(true);
-$parseXml = new ReflectionMethod(XmppDriver::class, 'parseXml');
-$parseXml->setAccessible(true);
 $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
 fwrite($pair[0], '<?xml version="1.0"?><s:stream xmlns="jabber:client" xmlns:s="' . XmppDriver::STREAM_NS . '">'
     . '<s:features><starttls xmlns="' . XmppDriver::TLS_NS . '"/></s:features></s:stream>');
@@ -849,7 +851,9 @@ check('xmpp detects prefixed stream footer', $prefixedClosed);
 fclose($pair[0]);
 fclose($pair[1]);
 $scanElement = new ReflectionMethod(XmppDriver::class, 'scanElement');
-$scanElement->setAccessible(true);
+if (PHP_VERSION_ID < 80100) {
+    $scanElement->setAccessible(true);
+}
 $xmppDoctypeRejected = false;
 try {
     $scanElement->invoke($xmpp, '<!DOCTYPE x [<!ENTITY y "z">]><message/>');
