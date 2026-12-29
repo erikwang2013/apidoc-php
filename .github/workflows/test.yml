@@ -8,11 +8,16 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # PHP 8.3 基线 + 8.5/8.6 兼容性矩阵
+      matrix:
+        php-version: ['8.3', '8.5', '8.6']
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php-version }}
           extensions: dom, curl, mbstring
           coverage: none
       - name: PHP test suites
