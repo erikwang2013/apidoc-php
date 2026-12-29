@@ -37,7 +37,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Site build contract tests
-        working-directory: tools/site
         run: |
+          if [ ! -d tools/site ]; then
+            echo "tools/site is dev-only; skipping site contract tests on this ref"
+            exit 0
+          fi
+          cd tools/site
           python3 -m pip install markdown pygments
           python3 -m unittest test_build -v
