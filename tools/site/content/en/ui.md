@@ -104,6 +104,7 @@ When the backend enables a password, the UI shows a password overlay. After logi
 
 - The backend must allow the docs page Origin.
 - With `HTTP.WITHCREDENTIALS: true`, the backend cannot use `*`; it must reflect a specific Origin.
+- Management actions (share records, cache clear/warm, generators) require global auth on the backend and a global token; these endpoints return 401 when global auth is off.
 - Tokens live in browser storage; clear them on shared machines.
 
 ## Live debugging and global params

@@ -901,7 +901,8 @@ public function sayHello() {}
 
 - 读接口：`capabilities` / `config` / `menus` / `detail` / `docMenus` / `docDetail` / `verifyAuth`。
 - 调试：`debugSend` / `debugStart` / `debugPoll` / `debugStop`；`capabilities.debug.relay` 按 `DebugRegistry` 的实际可用驱动声明（HLS 只走浏览器模式，不计入中继驱动）。
-- 管理：分享记录 CRUD、缓存清理/预热、生成器、代码模板与 `exportAllData`。
+- 管理：分享记录 CRUD、缓存清理/预热、生成器、代码模板与 `exportAllData`；管理接口仅在 `auth.enable=true` 且携带全局 token 时可用,关闭全局鉴权时默认返回 401(fail closed)。
+- 密码脱敏：`menus`、`config`、生成器与导出响应不返回应用密码明文(只保留 `hasPassword`);全局鉴权关闭时匿名 `allApiMenus` 不返回受密码保护的应用。
 - 分享动作能力为 `actions:false`：统一界面不执行任意 PHP callable；legacy `handleApiShareAction` 保留给旧接口。
 - 声明式生成器 `/ui/v1/generator` 只读取 `ui_generator` 配置并在内存中渲染，不执行 middleware、不写文件、不建表；legacy `/generator` 保留原有副作用行为。
 - 协议能力：27 个调试驱动（见「任意协议调试」）与 9 种定义格式（见「协议定义解析」）。

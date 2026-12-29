@@ -87,7 +87,7 @@ HOME_IMAGE = {
 DOCS = {
     "php": {
         "label": "PHP",
-        "version": "v1.3.2",
+        "version": "v1.3.3",
         "repo": "https://github.com/erikwang2013/apidoc-php",
         "release_url": "https://github.com/erikwang2013/apidoc-php/releases",
         "source_url": "https://github.com/erikwang2013/apidoc-php/blob/main/docs/ATTRIBUTES.md",
@@ -271,7 +271,7 @@ FAQ = {
         ),
         (
             "三端能力已经完全一致了吗？",
-            "已对齐。UIC-1 的读接口、鉴权、文档、浏览器/中继调试、分享、缓存、生成器与导出由三端完整实现；Go 提供构建标签隔离的服务端执行器与 9 种定义解析，Rust 提供 9 种定义解析与 `ui: UiMode::Vue` 共享 UI。当前版本：UI 3.4.4 / PHP 1.3.2 / Go 1.1.2 / Rust 2.2.2。",
+            "已对齐。UIC-1 的读接口、鉴权、文档、浏览器/中继调试、分享、缓存、生成器与导出由三端完整实现；Go 提供构建标签隔离的服务端执行器与 9 种定义解析，Rust 提供 9 种定义解析与 `ui: UiMode::Vue` 共享 UI。当前版本：UI 3.4.4 / PHP 1.3.3 / Go 1.1.2 / Rust 2.2.2。",
         ),
         (
             "需要数据库或额外后端吗？",
@@ -297,7 +297,7 @@ FAQ = {
         ),
         (
             "Are all three backends fully aligned?",
-            "Yes. UIC-1 read endpoints, auth, docs, browser/relay debugging, sharing, cache, generators and exports are implemented on all three backends. Go adds build-tag-gated server executors and 9 definition formats; Rust adds 9 definition formats and the shared UI via `ui: UiMode::Vue`. Current versions: UI 3.4.4 / PHP 1.3.2 / Go 1.1.2 / Rust 2.2.2.",
+            "Yes. UIC-1 read endpoints, auth, docs, browser/relay debugging, sharing, cache, generators and exports are implemented on all three backends. Go adds build-tag-gated server executors and 9 definition formats; Rust adds 9 definition formats and the shared UI via `ui: UiMode::Vue`. Current versions: UI 3.4.4 / PHP 1.3.3 / Go 1.1.2 / Rust 2.2.2.",
         ),
         (
             "Does it need a database or extra backend?",
@@ -334,11 +334,11 @@ PETS = [
 VERSIONS = [
     {
         "key": "php",
-        "version": "v1.3.2",
-        "title": {"zh": "畸形请求参数健壮性修复", "en": "Malformed request parameter hardening"},
+        "version": "v1.3.3",
+        "title": {"zh": "管理端鉴权与密码脱敏修复", "en": "Management auth and password exposure fixes"},
         "points": {
-            "zh": ["标量控制参数统一收口，数组/对象入参不再触发 TypeError/500", "代码模板、legacy 生成器与分享入口校验畸形 `selected`/`form`/`files`/`index`，避免异常写文件与类型错误", "缺少 `definitions` 配置时菜单扫描不再产生警告，并补充回归断言"],
-            "en": ["Scalar control params are normalized so array/object inputs no longer trigger TypeError/500", "Code templates, legacy generator and share routes validate malformed `selected`/`form`/`files`/`index`, preventing bad file writes and type errors", "Menu scanning no longer warns when the `definitions` config is missing; regression assertions added"],
+            "zh": ["管理接口在关闭全局鉴权时默认拒绝（401）；`apiMenus`/生成器/导出响应不再返回应用密码明文，受保护应用菜单不再对匿名泄露", "修复 `RefResolver` 同文件 resolve+expand 误判循环、无注解方法详情报错、`database.prefix` 被覆盖、缓存键碰撞与调试会话并发竞态", "`Cache` 建目录竞态、配置缺键告警、thrift/hessian 假格式声明与 `ProtoAdapter` 死代码清理；新增 GitHub Actions 测试工作流"],
+            "en": ["Management endpoints fail closed (401) when global auth is off; menus, generator and export responses no longer return app passwords, and protected app menus are not leaked to anonymous callers", "Fixed RefResolver resolve+expand cycle misjudgement, unannotated-method detail errors, overwritten `database.prefix`, cache key collisions and debug session races", "Fixed Cache mkdir race, missing config key warnings, advertised thrift/hessian formats without adapters and dead ProtoAdapter code; added GitHub Actions test workflow"],
         },
     },
     {
@@ -403,7 +403,7 @@ UI = {
         "install_sub": "下面是各语言的最小安装命令；框架接入、配置与完整示例在对应指南中。",
         "install_note": "每种指南都从最小可运行示例开始，再展开注解规则、场景与排错。",
         "versions_title": "当前版本",
-        "versions_sub": "版本日志与完整变更以各仓库 Releases 为准；四端均已完整实现 UIC-1，协作版本为 UI 3.4.4 / PHP 1.3.2 / Go 1.1.2 / Rust 2.2.2。",
+        "versions_sub": "版本日志与完整变更以各仓库 Releases 为准；四端均已完整实现 UIC-1，协作版本为 UI 3.4.4 / PHP 1.3.3 / Go 1.1.2 / Rust 2.2.2。",
         "release_notes": "查看 Releases",
         "pets_title": "项目宠物，十二种情绪。",
         "pets_sub": "它是一页会走路的文档。每个表情都是独立 SVG，自带动效，并遵循 prefers-reduced-motion。",
@@ -484,7 +484,7 @@ UI = {
         "install_sub": "The minimum install command for each stack. Framework setup, config and complete examples live in the guides.",
         "install_note": "Every guide starts from a minimal runnable example, then covers annotation rules, scenarios and troubleshooting.",
         "versions_title": "Current versions",
-        "versions_sub": "Full changelogs and release assets live on each repository's Releases page; all four editions implement UIC-1, at UI 3.4.4 / PHP 1.3.2 / Go 1.1.2 / Rust 2.2.2.",
+        "versions_sub": "Full changelogs and release assets live on each repository's Releases page; all four editions implement UIC-1, at UI 3.4.4 / PHP 1.3.3 / Go 1.1.2 / Rust 2.2.2.",
         "release_notes": "View Releases",
         "pets_title": "The project pet, twelve moods.",
         "pets_sub": "It is a walking documentation page. Every expression is a standalone SVG with its own motion, honoring prefers-reduced-motion.",

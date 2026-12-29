@@ -310,6 +310,8 @@ With a cache hit, document read endpoints and definition parsing/rendering targe
 - Global and per-app/version passwords can be used together; the app password takes precedence.
 - Passwords are checked at login time and tokens expire. Never commit `secret_key` to a public repository.
 - The sample defaults (`123456` / `apidoc#erik.xyz`) are rejected; replace them before enabling auth.
+- Management endpoints (share CRUD, cache clear/warm, generators, code templates) require `auth.enable=true` and a global token; they return 401 when global auth is off.
+- Menus, config, generator and export responses never return app passwords (only `hasPassword`); anonymous `allApiMenus` omits password-protected apps while global auth is off.
 - Caching reuses parsed documentation. Clear the cache when annotations do not appear after an edit.
 - Security releases add identifier allowlists, path checks, constant-time comparison, login throttling and HMAC tokens.
 
@@ -318,7 +320,7 @@ With a cache hit, document read endpoints and definition parsing/rendering targe
 The `/ui/v1` contract is fully implemented in PHP, so one apidoc-ui build can discover PHP, Go and Rust:
 
 - `capabilities`, `config`, `menus`, `detail`, `docMenus`, `docDetail`, `verifyAuth`, plus `debugSend`, `debugStart`, `debugPoll` and `debugStop`.
-- Share record CRUD, cache clear/warm, generators, code templates and `exportAllData`.
+- Share record CRUD, cache clear/warm, generators, code templates and `exportAllData`; management endpoints require global auth and a global token.
 - The declarative `/ui/v1/generator` reads only `ui_generator` config and renders in memory: no middleware, file writes or tables. Legacy `/generator` keeps its side effects.
 - Existing `apiMenus`, `apiDetail`, `apiShare*` and other legacy routes remain unchanged for older UI builds.
 - UIC-1 advertises `share.actions:false`; the unified UI never runs arbitrary PHP callables. Legacy `handleApiShareAction` remains on the old route.
@@ -383,6 +385,7 @@ Open the JSON or TypeScript view for an endpoint and copy the types into the fro
 | Page does not update | Clear the document cache; confirm the config file was published where the framework reads it. |
 | Debug CORS fails | Configure `allowCrossDomain` / `cors_origins` and only allow the origins you need. |
 | Auth fails | Check the password, `secret_key`, token expiry and app-password precedence. |
+| Management API returns 401 | Enable `auth.enable` and use a global token. |
 
 ## Reference
 

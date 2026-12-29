@@ -310,6 +310,8 @@ public function publishTemperature() {}
 - 全局密码与应用/版本独立密码可以同时使用；应用密码优先于全局密码。
 - 密码只在登录时比对，令牌有有效期；不要把 `secret_key` 提交到公开仓库。
 - 示例默认密码 `123456` 与默认 `secret_key` 会被拒绝，启用认证前必须改成随机值。
+- 管理接口(分享记录 CRUD、缓存清理/预热、生成器、代码模板)需要开启全局鉴权 `auth.enable=true` 并携带全局 token；关闭全局鉴权时默认返回 401。
+- 菜单、配置、生成器与导出响应不返回应用密码明文(只保留 `hasPassword`)；关闭全局鉴权时匿名 `allApiMenus` 会过滤受密码保护的应用。
 - 缓存开启后，文档解析结果会被复用；修改注解后如果页面没更新，先清理缓存。
 - 安全修复版本加入了标识符白名单、路径校验、常量时间比较、登录限流与 HMAC 令牌。
 
@@ -318,7 +320,7 @@ public function publishTemperature() {}
 `/ui/v1` 统一契约已在 PHP 完整实现，同一份 apidoc-ui 可自动识别 PHP、Go、Rust：
 
 - `capabilities` / `config` / `menus` / `detail` / `docMenus` / `docDetail` / `verifyAuth`，调试入口 `debugSend` / `debugStart` / `debugPoll` / `debugStop`。
-- 分享记录 CRUD、缓存清理/预热、生成器、代码模板与 `exportAllData`。
+- 分享记录 CRUD、缓存清理/预热、生成器、代码模板与 `exportAllData`；管理接口需要开启全局鉴权并使用全局 token。
 - 声明式生成器 `/ui/v1/generator` 只读取 `ui_generator` 配置并在内存中渲染，不执行 middleware、不写文件、不建表；legacy `/generator` 保留原有副作用行为。
 - 原有 `apiMenus`、`apiDetail`、`apiShare*` 等 legacy 路由保持不变，旧版 UI 继续可用。
 - UIC-1 的分享动作能力为 `actions:false`：统一界面不执行任意 PHP callable；legacy `handleApiShareAction` 保留给旧接口。
@@ -383,6 +385,7 @@ public function list()
 | 页面没更新 | 清理文档缓存；确认配置文件已发布到当前框架实际读取的位置。 |
 | 调试跨域失败 | 配置 `allowCrossDomain` / `cors_origins`，只放行需要的来源。 |
 | 鉴权失败 | 检查密码、`secret_key`、令牌有效期与应用密码优先级。 |
+| 管理接口返回 401 | 开启 `auth.enable` 并使用全局 token。 |
 
 ## 参考
 
