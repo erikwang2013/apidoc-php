@@ -1,0 +1,28 @@
+# Apidoc
+
+> Apidoc 是 PHP、Go、Rust 通用的 API 文档体系：注解生成、在线调试、任意协议调试、Mock、多应用版本、鉴权、导出与共享文档 UI。
+
+> Apidoc is an API documentation system for PHP, Go and Rust: annotations, live debugging, Mock, apps/versions, auth, exports and a shared docs UI.
+
+- URL: https://apidoc.erik.xyz/
+- Languages: zh-CN, en
+- Author: erik (https://erik.xyz)
+- Sitemap: https://apidoc.erik.xyz/sitemap.xml
+
+## 中文页面
+
+- [Apidoc · PHP、Go、Rust 通用 API 文档体系](https://apidoc.erik.xyz/): Apidoc 是 PHP、Go、Rust 通用的 API 文档体系：注解生成、在线调试、任意协议调试、Mock、多应用版本、鉴权、导出与共享文档 UI。
+- [Apidoc 使用文档 · PHP / Go / Rust API 文档指南](https://apidoc.erik.xyz/docs/): 四种实现，一套文档工作流。选择 PHP、Go、Rust 或 apidoc-ui，从安装、注解规则、任意协议调试到典型场景与排错，快速搭建 API 文档。
+- [Go API 文档生成指南 · Gin / Echo / Fiber / net/http · Apidoc](https://apidoc.erik.xyz/docs/go.html): 用类型化结构体随路由注册声明 Go API 文档，通过 UIC-1 提供内置 Vue UI、服务端调试执行器与 9 种定义解析；兼容 net/http、Gin、Echo、Chi、Fiber、beego、Kratos、go-zero。
+- [PHP API 文档生成指南 · Laravel / ThinkPHP / Hyperf · Apidoc](https://apidoc.erik.xyz/docs/php.html): 在 Laravel、ThinkPHP、Hyperf、Webman、Yii2、Yii3 中用 PHP 8 attributes 声明接口文档，自动生成可浏览、可调试、可导出的 API 文档；支持 UIC-1 共享 UI、27 个协议调试驱动与 9 种定义解析。
+- [Rust API 文档生成指南 · axum / actix-web · Apidoc](https://apidoc.erik.xyz/docs/rust.html): Rust 过程宏在编译期生成 API 文档，支持 45 种协议注解、浏览器直连与服务端受控执行、9 种定义解析与原生/Vue 双 UI；兼容 axum/actix-web，内置鉴权、Mock、AsyncAPI/Swagger/TS 导出与代码生成。
+- [apidoc-ui 使用指南 · Vue 3 API 文档前端 · Apidoc](https://apidoc.erik.xyz/docs/ui.html): Vue 3 + TypeScript 的 API 文档前端，通过 UIC-1 自动识别 PHP/Go/Rust 后端；支持多应用/版本、在线调试、协议面板、分享、缓存、生成器与导出，构建产物为纯静态文件。
+
+## English pages
+
+- [Apidoc · API documentation for PHP, Go and Rust](https://apidoc.erik.xyz/en/): Apidoc is an API documentation system for PHP, Go and Rust: annotations, live debugging, Mock, apps/versions, auth, exports and a shared docs UI.
+- [Apidoc Guides · PHP, Go and Rust API Documentation](https://apidoc.erik.xyz/en/docs/): Four implementations, one workflow. Choose PHP, Go, Rust or apidoc-ui, from install and annotation rules to protocol debugging and troubleshooting.
+- [Go API Documentation Guide · Gin, Echo, Fiber · Apidoc](https://apidoc.erik.xyz/en/docs/go.html): Go API docs from typed structs at route registration, with UIC-1, built-in Vue UI, server executors, 9 definition formats and 8 framework adapters.
+- [PHP API Documentation Guide · Laravel, ThinkPHP, Hyperf · Apidoc](https://apidoc.erik.xyz/en/docs/php.html): PHP 8 attribute API docs for Laravel, ThinkPHP, Hyperf, Webman, Yii2 and Yii3, with UIC-1 shared UI, 27 protocol debug drivers and 9 definition formats.
+- [Rust API Documentation Guide · axum, actix-web · Apidoc](https://apidoc.erik.xyz/en/docs/rust.html): Rust proc-macro API docs with 45 protocol annotations, browser/server debugging, 9 definition formats, native/Vue UI and AsyncAPI/Swagger/TS exports.
+- [apidoc-ui Guide · Vue 3 API Documentation Front-end · Apidoc](https://apidoc.erik.xyz/en/docs/ui.html): Vue 3 + TypeScript API docs front-end with UIC-1 backend discovery, apps/versions, live debug, protocol panels, sharing, cache, generators and exports.
